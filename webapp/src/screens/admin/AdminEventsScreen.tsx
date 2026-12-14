@@ -1,10 +1,11 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, Calendar1 } from 'iconsax-react';
 import { db } from '../../db/db';
 import { useLiveQuery } from '../../db/live';
 import { CoverMedia, EmptyState, SearchField, Skeleton, StatusTag, Tabs } from '../../components/ui';
 import { Event } from '../../models';
+import { coverCandidatesForCategory, resolveEventCover } from '../../lib/eventImagery';
 
 interface EventRow {
   event: Event;
@@ -96,9 +97,9 @@ export default function AdminEventsScreen() {
                   className="flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-neutralbg"
                   style={{ width: 52, height: 52 }}
                 >
-                  {event.coverImageUrl ? (
+                  {resolveEventCover(event) ? (
                     <CoverMedia
-                      url={event.coverImageUrl}
+                      url={resolveEventCover(event)} fallbackSrc={coverCandidatesForCategory(event.category)}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -110,7 +111,7 @@ export default function AdminEventsScreen() {
                     {event.title}
                   </span>
                   <span className="mt-0.5 block truncate text-caption text-textmuted">
-                    {shortDate(event.date)} · {capitalize(event.category)}
+                    {shortDate(event.date)} Â· {capitalize(event.category)}
                   </span>
                   <span className="mt-0.5 block truncate text-caption text-textmuted">
                     by {ownerName}
@@ -125,3 +126,4 @@ export default function AdminEventsScreen() {
     </div>
   );
 }
+

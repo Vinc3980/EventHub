@@ -25,6 +25,19 @@ export function useIsMobile(): boolean {
   return useBreakpoint() === 'mobile';
 }
 
+/** True at ≥1280px — the width where the Home feed has room for a comment rail. */
+export function useIsWide(): boolean {
+  const [wide, setWide] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1280,
+  );
+  useEffect(() => {
+    const onResize = () => setWide(window.innerWidth >= 1280);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return wide;
+}
+
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {

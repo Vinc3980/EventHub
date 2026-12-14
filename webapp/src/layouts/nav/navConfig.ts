@@ -516,7 +516,7 @@ export const LOGGED_OUT_MENUS: NavMenu[] = [
           {
             id: 'create-account',
             label: 'Create events with EventHub',
-            description: 'Every signed-in account can host — no separate role needed.',
+            description: 'Every signed-in account can host. No separate role needed.',
             icon: Add,
             to: '/signup',
           },
@@ -589,11 +589,11 @@ export const HELP_MENU_ITEMS: NavEntry[] = [
     icon: Lifebuoy,
     to: '/help/contact-support',
   },
-  { id: 'terms', label: 'Terms', description: 'Placeholder — awaiting client text.', icon: Note, to: '/help/terms' },
+  { id: 'terms', label: 'Terms', description: 'Placeholder. Awaiting client text.', icon: Note, to: '/help/terms' },
   {
     id: 'privacy',
     label: 'Privacy',
-    description: 'Placeholder — awaiting client text.',
+    description: 'Placeholder. Awaiting client text.',
     icon: Information,
     to: '/help/privacy',
   },

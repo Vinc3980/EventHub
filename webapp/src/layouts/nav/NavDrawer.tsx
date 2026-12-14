@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight2, CloseSquare, Logout, Setting2, ShieldTick } from 'iconsax-react';
 import { effectiveRole, useAuth } from '../../app/AuthProvider';
-import { Avatar, Button } from '../../components/ui';
+import { Avatar, BrandMark, Button } from '../../components/ui';
 import { navGroupFor } from '../../routes/routeMeta';
 import {
   entryHref,
@@ -72,7 +72,7 @@ function AccordionSection({
       </div>
 
       {expanded && (
-        <div id={panelId} className="pb-2">
+        <div id={panelId} className="animate-panelin pb-2 motion-reduce:animate-none">
           {menu.sections.flatMap((section) =>
             section.items.map((entry) => {
               const href = itemHref(entry);
@@ -174,7 +174,7 @@ export function NavDrawer({ open, onClose, onEventTool }: NavDrawerProps) {
         type="button"
         aria-label="Close menu"
         onClick={onClose}
-        className="absolute inset-0 bg-black/45"
+        className="absolute inset-0 bg-black/45 motion-overlay-fade"
         tabIndex={-1}
       />
       <div
@@ -183,7 +183,10 @@ export function NavDrawer({ open, onClose, onEventTool }: NavDrawerProps) {
         className="relative flex h-full w-full max-w-[340px] flex-col overflow-y-auto bg-surface shadow-dark animate-panelin motion-reduce:animate-none"
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <span className="min-w-0 truncate text-title font-extrabold tracking-tight text-textprimary">Menu</span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <BrandMark size={30} />
+            <span className="min-w-0 truncate text-subtitle font-extrabold tracking-tight text-textprimary">EventHub</span>
+          </div>
           <button
             ref={closeRef}
             type="button"

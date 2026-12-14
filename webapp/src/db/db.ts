@@ -1,9 +1,9 @@
-import Dexie, { type Table } from 'dexie';
+﻿import Dexie, { type Table } from 'dexie';
 import { Event } from '../models';
 
 /**
  * Local-first data layer. Table names are IDENTICAL to the mobile Hive boxes
- * and to the names mandated by section 2 of the spec — a row here must be
+ * and to the names mandated by section 2 of the spec â€” a row here must be
  * transposable 1:1 to a mobile box record (rows are plain objects; models
  * hydrate them).
  */
@@ -30,6 +30,7 @@ export class EventHubDatabase extends Dexie {
   waitlist!: Table<Record<string, unknown>, string>;
   follows!: Table<Record<string, unknown>, string>;
   eventSchedules!: Table<Record<string, unknown>, string>;
+  eventCentres!: Table<Record<string, unknown>, string>;
 
   constructor() {
     super('eventhub');
@@ -56,6 +57,9 @@ export class EventHubDatabase extends Dexie {
       waitlist: '&id, eventId, userId',
       follows: '&id, followerId, followingId',
       eventSchedules: '&id, eventId, dayNumber, order',
+    });
+    this.version(2).stores({
+      eventCentres: '&id, name, region, city, status',
     });
   }
 }
@@ -93,9 +97,10 @@ export async function setSeedVersion(v: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Typed helpers — hydrate Dexie rows back into model classes
+// Typed helpers â€” hydrate Dexie rows back into model classes
 // ---------------------------------------------------------------------------
 export async function hydrateEvent(id: string): Promise<Event | null> {
   const row = await db.events.get(id);
   return row ? Event.fromMap(id, row) : null;
 }
+

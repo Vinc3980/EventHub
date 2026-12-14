@@ -1,66 +1,138 @@
 /**
- * Regenerates src/services/seedMedia.ts from the imported media bundle.
+ * Regenerates src/services/seedMedia.ts from the bundled seed media.
  *
  *   npm run seed:media   (or: node scripts/seed-media-manifest.mjs)
  *
- * Source: public/seed/wallpapers/ — drop files in (or swap the whole folder)
- * and rerun. Rules:
- *   - images: imported as-is, no size limit (they are static files, not data URLs);
- *   - videos: must stay under MAX_VIDEO_BYTES — oversized clips are skipped and
- *     reported, so they can be re-encoded with ffmpeg before seeding.
+ * Sources:
+ *   - public/seed/images/  → event covers, post images, avatars, banners
+ *   - public/seed/videos/  → feed videos (each clip needs a sibling
+ *                            `<name>.poster.jpg`; `npm run seed:posters` makes them)
  *
- * Requires the devDependency `ffmpeg-static` only when you re-encode clips by hand.
+ * Files are grouped by their category prefix (`wedding-`, `funeral-`,
+ * `corporate-`, `social-`). Unknown prefixes and oversized videos are reported,
+ * never silently dropped.
  */
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Seed videos stay ≤ 10 MB; images have no limit. */
+/** Seed videos must stay at or under this size; images are already optimized. */
 const MAX_VIDEO_BYTES = 10_000_000;
 
 const IMAGE_EXT = new Set(['.avif', '.gif', '.jpeg', '.jpg', '.png', '.webp']);
 const VIDEO_EXT = new Set(['.m4v', '.mov', '.mp4', '.webm']);
+const CATEGORIES = ['wedding', 'funeral', 'corporate', 'social'];
 
-const dir = fileURLToPath(new URL('../public/seed/wallpapers/', import.meta.url));
+const root = fileURLToPath(new URL('../public/seed/', import.meta.url));
+const imageDir = join(root, 'images');
+const videoDir = join(root, 'videos');
 const outFile = fileURLToPath(new URL('../src/services/seedMedia.ts', import.meta.url));
 
-const images = [];
-const videos = [];
-const skipped = [];
+/** Wide shots used as profile banners (must be landscape; checked below). */
+const BANNER_FILES = [
+  'wedding-banquet-hall.webp',
+  'wedding-reception-tables.webp',
+  'corporate-team-celebration.webp',
+  'corporate-seminar-room.webp',
+  'social-birthday-balloons.webp',
+];
 
-for (const name of readdirSync(dir).sort((a, b) => a.localeCompare(b))) {
-  const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
-  const bytes = statSync(join(dir, name)).size;
-  if (VIDEO_EXT.has(ext)) {
-    if (bytes > MAX_VIDEO_BYTES) skipped.push({ bytes, name });
-    else videos.push(`/seed/wallpapers/${name}`);
-  } else if (IMAGE_EXT.has(ext)) {
-    images.push(`/seed/wallpapers/${name}`);
+const skipped = [];
+const unknown = [];
+
+function scan(dir, allowed) {
+  if (!existsSync(dir)) return [];
+  const files = [];
+  for (const name of readdirSync(dir).sort((a, b) => a.localeCompare(b))) {
+    const full = join(dir, name);
+    if (!statSync(full).isFile()) continue;
+    // Poster frames live beside their clip and are picked up by PostFrame.
+    if (name.endsWith('.poster.jpg')) continue;
+    const ext = name.slice(name.lastIndexOf('.')).toLowerCase();
+    if (!allowed.has(ext)) {
+      skipped.push(name);
+      continue;
+    }
+    files.push(name);
+  }
+  return files;
+}
+
+function group(files, dirName) {
+  const groups = Object.fromEntries(CATEGORIES.map((c) => [c, []]));
+  for (const name of files) {
+    const category = name.slice(0, name.indexOf('-'));
+    if (!CATEGORIES.includes(category)) {
+      unknown.push(name);
+      continue;
+    }
+    groups[category].push(`/seed/${dirName}/${name}`);
+  }
+  return groups;
+}
+
+const imageFiles = scan(imageDir, IMAGE_EXT);
+const videoFiles = scan(videoDir, VIDEO_EXT);
+
+for (const name of videoFiles) {
+  const bytes = statSync(join(videoDir, name)).size;
+  if (bytes > MAX_VIDEO_BYTES) {
+    skipped.push(`${name} (${(bytes / 1e6).toFixed(1)} MB over cap)`);
+  }
+  if (!existsSync(join(videoDir, name.replace(/\.[^.]+$/, '.poster.jpg')))) {
+    console.warn(`missing poster for ${name} — run npm run seed:posters`);
   }
 }
 
-for (const clip of skipped) {
-  const mb = (clip.bytes / 1_000_000).toFixed(1);
-  console.warn(`skipped video over ${MAX_VIDEO_BYTES / 1_000_000} MB: ${clip.name} (${mb} MB)`);
-}
+const imagesByCategory = group(imageFiles, 'images');
+const videosByCategory = group(videoFiles, 'videos');
+const allImages = Object.values(imagesByCategory).flat();
+const allVideos = Object.values(videosByCategory).flat();
 
-const list = (urls) => (urls.length === 0 ? '[]' : `[\n${urls.map((u) => `  '${u}',`).join('\n')}\n]`);
+const banners = BANNER_FILES.filter((name) => imageFiles.includes(name)).map(
+  (name) => `/seed/images/${name}`,
+);
+
+if (unknown.length > 0) console.warn(`unrecognized category prefix: ${unknown.join(', ')}`);
+if (skipped.length > 0) console.warn(`skipped: ${skipped.join(', ')}`);
+
+const list = (urls, indent = '  ') =>
+  urls.length === 0 ? '[]' : `[\n${urls.map((u) => `${indent}'${u}',`).join('\n')}\n]`;
+
+const record = (groups) =>
+  `{\n${CATEGORIES.map(
+    (c) => `  ${c}: ${list(groups[c], '    ').replace(/\n/g, '\n')},`,
+  ).join('\n')}\n}`;
 
 const contents = `// Generated by \`npm run seed:media\` (scripts/seed-media-manifest.mjs) — do not edit.
-// Imported media bundle: public/seed/wallpapers/ (images unlimited, videos ≤ 10 MB).
+// Sources: public/seed/images/ (webp stills) and public/seed/videos/ (muted mp4 clips).
 
 /** Seed videos must stay at or under this size; images are imported without a limit. */
 export const SEED_VIDEO_MAX_BYTES = ${MAX_VIDEO_BYTES.toLocaleString('en-US').replace(/,/g, '_')};
 
-/** Imported images, sorted — used for event covers and image posts. */
-export const WALLPAPER_IMAGES: string[] = ${list(images)};
+export type SeedMediaCategory = 'wedding' | 'funeral' | 'corporate' | 'social';
 
-/** Imported videos (every clip is ≤ SEED_VIDEO_MAX_BYTES) — used for video posts. */
-export const WALLPAPER_VIDEOS: string[] = ${list(videos)};
+/** Category stills, best cover first — used by event seeds and post images. */
+export const CATEGORY_SEED_IMAGES: Record<SeedMediaCategory, string[]> = ${record(imagesByCategory)};
+
+/** Category clips, used for featured event heroes and video posts. */
+export const CATEGORY_SEED_VIDEOS: Record<SeedMediaCategory, string[]> = ${record(videosByCategory)};
+
+/** Flat list kept for backward compatibility. */
+export const WALLPAPER_IMAGES: string[] = ${list(allImages)};
+
+/** Flat list kept for backward compatibility (every clip has a .poster.jpg sibling). */
+export const WALLPAPER_VIDEOS: string[] = ${list(allVideos)};
+
+/** Profile avatars cycle through the stills. */
+export const SEED_AVATARS: string[] = WALLPAPER_IMAGES;
+
+/** Wide shots used for profile banners. */
+export const SEED_BANNERS: string[] = ${list(banners)};
 `;
 
-writeFileSync(outFile, contents);
+writeFileSync(outFile, contents, 'utf8');
 console.log(
-  `wrote src/services/seedMedia.ts — ${images.length} images, ${videos.length} videos` +
-    (skipped.length > 0 ? `, ${skipped.length} skipped` : ''),
+  `wrote src/services/seedMedia.ts — ${allImages.length} image(s), ${allVideos.length} video(s), ` +
+    `${banners.length} banner(s)`,
 );

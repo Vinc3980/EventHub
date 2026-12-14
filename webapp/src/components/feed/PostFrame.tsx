@@ -4,6 +4,7 @@ import { Avatar, Skeleton } from '../ui';
 import { AppVideoPlayer } from '../media/AppVideoPlayer';
 import { Post } from '../../models';
 import { formatCount, relativeStamp } from '../../lib/format';
+import { seedVideoPoster } from '../../lib/videoPoster';
 
 export interface PostAuthor {
   name: string;
@@ -35,29 +36,24 @@ export function PostFrame({
 }: PostFrameProps) {
   const name = (author?.name ?? '').trim() || 'Unknown';
   const commentCount = post.comments.length;
-  // Seed videos ship a generated `<name>.poster.jpg` (npm run seed:posters);
-  // device uploads have no poster frame, so the attribute is omitted.
-  const poster =
-    post.isVideo && post.mediaUrl.includes('/seed/') && post.mediaUrl.endsWith('.mp4')
-      ? `${post.mediaUrl.slice(0, -4)}.poster.jpg`
-      : undefined;
+  const poster = post.isVideo ? seedVideoPoster(post.mediaUrl) : undefined;
 
   return (
-    <article className="overflow-hidden rounded-lg border border-border bg-surface shadow-card">
+    <article className="overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark">
       <div className="flex items-center gap-3 px-4 pt-4">
         <Avatar name={name} url={author?.avatarUrl} size={40} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-body font-bold text-textprimary">{name}</p>
+          <p className="truncate text-body font-bold text-feedtext">{name}</p>
           <div className="mt-0.5 flex min-w-0 items-center gap-2">
             {post.eventId && (
               <Link
                 to={`/event/${post.eventId}`}
-                className="max-w-[190px] shrink-0 truncate rounded-pill bg-primary-10 px-2 py-0.5 text-caption font-semibold text-primary transition-colors duration-200 hover:bg-primary-14"
+                className="max-w-[190px] shrink-0 truncate rounded-pill bg-primary/20 px-2 py-0.5 text-caption font-semibold text-brandviolet transition-colors duration-200 hover:bg-primary/30"
               >
                 {eventTitle && eventTitle.trim().length > 0 ? eventTitle : 'View event'}
               </Link>
             )}
-            <span className="shrink-0 text-caption text-textmuted">
+            <span className="shrink-0 text-caption text-feedmuted">
               {relativeStamp(post.timestamp)}
             </span>
           </div>
@@ -65,18 +61,19 @@ export function PostFrame({
       </div>
 
       {post.mediaUrl.length > 0 && (
-        <div className="mt-3 flex items-center justify-center bg-black/5">
+        <div className="mt-3 flex min-h-0 items-center justify-center bg-feedstage">
           {post.isVideo ? (
             <AppVideoPlayer
               src={post.mediaUrl}
               poster={poster}
-              className="max-h-[70vh] w-full"
+              className="max-h-[78vh] w-full"
               autoPlayMuted
+              fit="contain"
               loop
             />
           ) : (
             <img
-              className="max-h-[70vh] w-full object-contain"
+              className="block h-auto max-h-[78vh] w-full object-contain"
               src={post.mediaUrl}
               alt=""
               loading="lazy"
@@ -86,7 +83,7 @@ export function PostFrame({
       )}
 
       {post.text.trim().length > 0 && (
-        <p className="whitespace-pre-line px-4 pb-1 pt-3 text-body text-textprimary">{post.text}</p>
+        <p className="whitespace-pre-line px-4 pb-1 pt-3 text-body text-feedtext">{post.text}</p>
       )}
 
       <div className="flex items-center gap-1 px-2 py-2">
@@ -96,7 +93,7 @@ export function PostFrame({
           aria-pressed={liked}
           onClick={() => onLike(post)}
           className={`flex h-10 items-center gap-1.5 rounded-pill px-3 transition-colors duration-200 ${
-            liked ? 'text-accent' : 'text-textmuted hover:bg-primary-6 hover:text-primary'
+            liked ? 'text-accent' : 'text-feedmuted hover:bg-white/10 hover:text-feedtext'
           }`}
         >
           <Heart size={20} variant={liked ? 'Bold' : 'Linear'} />
@@ -109,8 +106,8 @@ export function PostFrame({
           onClick={() => onComment(post)}
           className={`flex h-10 items-center gap-1.5 rounded-pill px-3 transition-colors duration-200 ${
             selected
-              ? 'bg-primary-6 text-primary'
-              : 'text-textmuted hover:bg-primary-6 hover:text-primary'
+              ? 'bg-white/10 text-feedtext'
+              : 'text-feedmuted hover:bg-white/10 hover:text-feedtext'
           }`}
         >
           <Message size={20} variant={selected ? 'Bold' : 'Linear'} />
@@ -125,20 +122,20 @@ export function PostFrame({
 export function PostFrameSkeleton() {
   return (
     <div
-      className="overflow-hidden rounded-lg border border-border bg-surface shadow-card"
+      className="overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark"
       aria-hidden="true"
     >
       <div className="flex items-center gap-3 px-4 pt-4">
-        <Skeleton className="h-10 w-10 shrink-0" radius="rounded-full" />
+        <Skeleton className="h-10 w-10 shrink-0 !bg-white/10" radius="rounded-full" />
         <div className="min-w-0 flex-1 space-y-2">
-          <Skeleton className="h-3.5 w-32" />
-          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-3.5 w-32 !bg-white/10" />
+          <Skeleton className="h-3 w-20 !bg-white/10" />
         </div>
       </div>
-      <Skeleton className="mt-3 h-56 w-full" />
+      <Skeleton className="mt-3 h-56 w-full !bg-white/10" />
       <div className="space-y-2 p-4">
-        <Skeleton className="h-3 w-full" />
-        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="h-3 w-full !bg-white/10" />
+        <Skeleton className="h-3 w-2/3 !bg-white/10" />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+﻿import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../App';
@@ -45,8 +45,8 @@ describe('video cover detection', () => {
     expect(Event.isVideo('data:video/mp4;base64,AAAA')).toBe(true);
     expect(Event.isVideo('data:video/webm;base64,AAAA')).toBe(true);
     expect(Event.isVideo('data:image/png;base64,AAAA')).toBe(false);
-    expect(Event.isVideo('/seed/social-clip.mp4')).toBe(true);
-    expect(Event.isVideo('/seed/social.svg')).toBe(false);
+    expect(Event.isVideo('/seed/videos/social-party-night.mp4')).toBe(true);
+    expect(Event.isVideo('/seed/images/social-party-group.webp')).toBe(false);
     expect(Event.isVideo('')).toBe(false);
   });
 });
@@ -83,7 +83,7 @@ describe('composer video attachment', () => {
       }),
     );
     expect(
-      await screen.findByText('That video is too large — keep it under 15 MB.', {}, {
+      await screen.findByText('That video is too large. Keep it under 15 MB.', {}, {
         timeout: 10_000,
       }),
     ).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe('create-event cover upload', () => {
       }),
     );
     expect(
-      await screen.findByText('That image is too large — keep it under 3 MB.', {}, {
+      await screen.findByText(/That image is too large .+ keep it under 3 MB\./, {}, {
         timeout: 10_000,
       }),
     ).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('post video poster frames', () => {
       id: 'post-seed-video',
       authorId: 'att-1',
       text: 'Stage build update',
-      mediaUrl: '/seed/social-clip.mp4',
+      mediaUrl: '/seed/videos/social-party-night.mp4',
       isVideo: true,
       timestamp: new Date('2026-01-01T10:00:00.000Z'),
     });
@@ -203,7 +203,7 @@ describe('post video poster frames', () => {
     );
     const seedTag = seedView.container.querySelector('video');
     expect(seedTag).not.toBeNull();
-    expect(seedTag?.getAttribute('poster')).toBe('/seed/social-clip.poster.jpg');
+    expect(seedTag?.getAttribute('poster')).toBe('/seed/videos/social-party-night.poster.jpg');
     seedView.unmount();
 
     const upload = new Post({
@@ -296,11 +296,11 @@ describe('event gallery media (Photos & video)', () => {
     await putEvent({
       id: 'ev-gallery',
       title: 'Existing gallery',
-      coverImageUrl: '/seed/social.svg',
+      coverImageUrl: '/seed/images/social-party-group.webp',
       mediaUrls: [
-        '/seed/social.svg',
-        '/seed/wallpapers/abaddon-kong-1920x1080-18152.jpg',
-        '/seed/wallpapers/19259-300109084_medium.mp4',
+        '/seed/images/social-party-group.webp',
+        '/seed/images/social-birthday-party.webp',
+        '/seed/videos/social-festival-crowd.mp4',
       ],
     });
     window.history.pushState({}, '', '/organizer/events/ev-gallery/edit');
@@ -317,8 +317,8 @@ describe('custom video player', () => {
   it('replaces native controls with the app control bar', async () => {
     const { container } = render(
       <AppVideoPlayer
-        src="/seed/social-clip.mp4"
-        poster="/seed/social-clip.poster.jpg"
+        src="/seed/videos/social-party-night.mp4"
+        poster="/seed/videos/social-party-night.poster.jpg"
         className="max-h-[70vh] w-full"
         loop
       />,
@@ -327,7 +327,7 @@ describe('custom video player', () => {
     const video = container.querySelector('video');
     expect(video).not.toBeNull();
     expect(video!.hasAttribute('controls')).toBe(false);
-    expect(video!.getAttribute('poster')).toBe('/seed/social-clip.poster.jpg');
+    expect(video!.getAttribute('poster')).toBe('/seed/videos/social-party-night.poster.jpg');
     expect(video!.hasAttribute('loop')).toBe(true);
 
     const slider = screen.getByRole('slider', { name: 'Seek' });
@@ -341,3 +341,4 @@ describe('custom video player', () => {
     expect(await screen.findByRole('button', { name: 'Unmute' })).toBeInTheDocument();
   }, 30_000);
 });
+

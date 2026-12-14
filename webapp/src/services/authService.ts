@@ -1,4 +1,4 @@
-import { liveQuery, type Observable, type Table } from 'dexie';
+﻿import { liveQuery, type Observable, type Table } from 'dexie';
 import { db, getSessionUid, setSessionUid } from '../db/db';
 import { hashPassword, verifyPassword } from '../lib/crypto';
 import { id, nowIso } from '../lib/ids';
@@ -162,12 +162,20 @@ export class AuthService {
     phone,
     bio,
     avatarUrl,
+    ghanaCardNumber,
+    residentialAddress,
+    digitalAddress,
+    landmark,
   }: {
     uid: string;
     name?: string;
     phone?: string;
     bio?: string;
     avatarUrl?: string;
+    ghanaCardNumber?: string;
+    residentialAddress?: string;
+    digitalAddress?: string;
+    landmark?: string;
   }): Promise<void> {
     const existing = await db.users.get(uid);
     if (!existing) return;
@@ -176,6 +184,10 @@ export class AuthService {
     if (phone !== undefined) data.phone = phone;
     if (bio !== undefined) data.bio = bio;
     if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
+    if (ghanaCardNumber !== undefined) data.ghanaCardNumber = ghanaCardNumber.trim();
+    if (residentialAddress !== undefined) data.residentialAddress = residentialAddress.trim();
+    if (digitalAddress !== undefined) data.digitalAddress = digitalAddress.trim();
+    if (landmark !== undefined) data.landmark = landmark.trim();
     await db.users.put(data);
   }
 
@@ -287,3 +299,4 @@ export class AuthException extends Error {
     return this.message;
   }
 }
+

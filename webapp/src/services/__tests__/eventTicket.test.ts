@@ -183,13 +183,13 @@ describe('Event media helpers', () => {
   it('allMediaUrls de-duplicates and drops empties, cover first', () => {
     const event = makeEvent({
       id: 'media',
-      coverImageUrl: '/seed/social.svg',
-      mediaUrls: ['/seed/wedding.svg', '/seed/social.svg', '', '/seed/funeral.svg'],
+      coverImageUrl: '/seed/images/social-party-group.webp',
+      mediaUrls: ['/seed/images/wedding-couple-lakeside.webp', '/seed/images/social-party-group.webp', '', '/seed/images/funeral-candles.webp'],
     });
     expect(event.allMediaUrls).toEqual([
-      '/seed/social.svg',
-      '/seed/wedding.svg',
-      '/seed/funeral.svg',
+      '/seed/images/social-party-group.webp',
+      '/seed/images/wedding-couple-lakeside.webp',
+      '/seed/images/funeral-candles.webp',
     ]);
   });
 

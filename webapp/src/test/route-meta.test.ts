@@ -86,7 +86,9 @@ describe('route lookup', () => {
     expect(backdropFor('/tickets')).toBe('rich');
     expect(backdropFor('/host')).toBe('rich');
     expect(backdropFor('/community')).toBe('rich');
-    expect(backdropFor('/help')).toBe('rich');
+    expect(backdropFor('/help')).toBe('none');
+    expect(backdropFor('/help/category/tickets')).toBe('none');
+    expect(backdropFor('/help/tickets-payments')).toBe('none');
     expect(backdropFor('/settings')).toBe('soft');
     expect(backdropFor('/admin')).toBe('soft');
     expect(backdropFor('/login')).toBe('none');

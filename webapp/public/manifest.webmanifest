@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "EventHub",
   "short_name": "EventHub",
   "description": "Book weddings, funerals, corporate and social events across Ghana.",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#FAFAFA",
-  "theme_color": "#2B5FFF",
+  "background_color": "#FCFAFD",
+  "theme_color": "#6D28D9",
   "categories": ["lifestyle", "entertainment", "social"],
   "icons": [
     {
@@ -45,3 +45,4 @@
     { "name": "Notifications", "short_name": "Alerts", "url": "./notifications" }
   ]
 }
+

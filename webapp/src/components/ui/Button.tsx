@@ -48,7 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center font-bold transition-[filter,background-color,border-color,color] duration-200 disabled:cursor-not-allowed ${VARIANT[variant]} ${SIZE[size]} ${
+      className={`inline-flex items-center justify-center font-bold transition-[filter,background-color,border-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.985] disabled:cursor-not-allowed disabled:active:scale-100 ${VARIANT[variant]} ${SIZE[size]} ${
         fullWidth ? 'w-full' : ''
       } ${className}`}
       {...rest}

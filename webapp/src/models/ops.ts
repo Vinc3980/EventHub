@@ -377,3 +377,61 @@ export class PayoutAccount {
     };
   }
 }
+
+
+// ---------------------------------------------------------------------------
+// EventCentre — admin-manageable venue directory (no invented real records)
+// ---------------------------------------------------------------------------
+
+export type EventCentreStatus = 'active' | 'inactive';
+
+export class EventCentre {
+  id: string;
+  name: string;
+  region: string;
+  city: string;
+  address: string;
+  contactPhone: string;
+  status: EventCentreStatus;
+  lat?: number;
+  lng?: number;
+  createdAt: string;
+
+  constructor(init: { id: string; name: string }) {
+    this.id = init.id;
+    this.name = init.name;
+    this.region = '';
+    this.city = '';
+    this.address = '';
+    this.contactPhone = '';
+    this.status = 'active';
+    this.createdAt = new Date().toISOString();
+  }
+
+  static fromMap(id: string, map: Record<string, unknown>): EventCentre {
+    const c = new EventCentre({ id, name: (map.name as string) ?? '' });
+    c.region = (map.region as string) ?? '';
+    c.city = (map.city as string) ?? '';
+    c.address = (map.address as string) ?? '';
+    c.contactPhone = (map.contactPhone as string) ?? '';
+    c.status = ((map.status as string) ?? 'active') as EventCentreStatus;
+    c.lat = map.lat == null || map.lat === '' ? undefined : Number(map.lat);
+    c.lng = map.lng == null || map.lng === '' ? undefined : Number(map.lng);
+    c.createdAt = (map.createdAt as string) ?? c.createdAt;
+    return c;
+  }
+
+  toMap(): Record<string, unknown> {
+    return {
+      name: this.name,
+      region: this.region,
+      city: this.city,
+      address: this.address,
+      contactPhone: this.contactPhone,
+      status: this.status,
+      lat: this.lat ?? null,
+      lng: this.lng ?? null,
+      createdAt: this.createdAt,
+    };
+  }
+}

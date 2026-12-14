@@ -18,6 +18,7 @@ import {
   Sheet,
 } from '../../components/ui';
 import { Event } from '../../models';
+import { coverCandidatesForCategory, resolveEventCover } from '../../lib/eventImagery';
 import { formatCurrency, formatDateLong } from '../../lib/format';
 
 type Busy = 'approve' | 'reject' | null;
@@ -117,7 +118,8 @@ export default function EventReviewScreen() {
     <div className="space-y-5 animate-fadeup">
       <div className="h-44 w-full overflow-hidden rounded-lg bg-neutralbg tablet:h-64">
         <CoverMedia
-          url={event.coverImageUrl}
+          url={resolveEventCover(event)}
+              fallbackSrc={coverCandidatesForCategory(event.category)}
           alt={event.title}
           className="h-full w-full object-cover"
           fallback={

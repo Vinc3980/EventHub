@@ -58,7 +58,7 @@ export async function putEvent(seed: EventSeed): Promise<string> {
     ticketTypes: seed.ticketTypes ?? [new EventTicket({ name: 'Regular', price: 0, capacity: 10 })],
     featured: seed.featured ?? false,
     featuredUntil: seed.featuredUntil,
-    coverImageUrl: seed.coverImageUrl ?? '/seed/social.svg',
+    coverImageUrl: seed.coverImageUrl ?? '/seed/images/social-party-group.webp',
     mediaUrls: seed.mediaUrls ?? [],
   });
   await db.events.put({ ...event.toMap(), id: seed.id });

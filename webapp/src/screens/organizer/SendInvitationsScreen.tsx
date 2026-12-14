@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Link2, Send2, TickCircle } from 'iconsax-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -29,12 +29,12 @@ function ChannelOption({
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={`flex w-full items-center gap-3.5 rounded-base border px-4 py-3.5 text-left transition-colors duration-200 ${
-        checked ? 'border-textprimary bg-primary-6' : 'border-border bg-surface hover:border-primary'
+        checked ? 'border-primary bg-primary-6' : 'border-border bg-surface hover:border-primary'
       }`}
     >
       <span
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${
-          checked ? 'border-textprimary bg-textprimary' : 'border-border'
+          checked ? 'border-primary bg-primary' : 'border-border'
         }`}
       >
         {checked && <TickCircle size={16} className="text-white" />}
@@ -224,3 +224,4 @@ export default function SendInvitationsScreen() {
     </div>
   );
 }
+

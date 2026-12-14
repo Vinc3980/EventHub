@@ -27,7 +27,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex flex-col bg-surface"
+      className="fixed inset-0 z-[60] flex flex-col bg-surface motion-overlay-fade"
       role="dialog"
       aria-modal="true"
       aria-label="Search"

@@ -1,36 +1,14 @@
-/**
- * Compact chrome for <1024px (section 3.2): a slim top bar (logo · search ·
- * notifications · menu) and the bottom tab bar with the four daily
- * destinations plus the Menu tab that opens the drawer.
- *
- * The Menu tab is a <button>, not an anchor — the tab bar deliberately keeps
- * exactly four links (asserted by `smoke.test.tsx`).
+﻿/**
+ * Compact chrome for <1024px: slim top bar and bottom tab bar.
  */
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Menu as MenuIcon, SearchNormal } from 'iconsax-react';
 import { useAuth } from '../../app/AuthProvider';
+import { BrandLogo } from '../../components/ui';
 import { BOTTOM_TABS } from './navConfig';
 import { NotificationBell } from './NotificationBell';
 import { SearchOverlay } from './SearchOverlay';
-
-function BrandMark({ size = 32 }: { size?: number }) {
-  return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-md font-extrabold text-white"
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.42,
-        backgroundImage:
-          'linear-gradient(135deg, var(--eh-primary) 0%, var(--eh-deep-violet) 100%)',
-      }}
-      aria-hidden="true"
-    >
-      EH
-    </span>
-  );
-}
 
 /** Slim top bar shown below the desktop breakpoint. */
 export function CompactTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
@@ -40,13 +18,11 @@ export function CompactTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   return (
     <>
       <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur desktop:hidden">
-        <Link to={user ? '/home' : '/'} aria-label="EventHub home" className="shrink-0">
-          <BrandMark />
-        </Link>
+        <BrandLogo to={user ? '/home' : '/'} size="sm" showWordmark={false} ariaLabel="EventHub home" />
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="ml-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-pill border border-border bg-background px-4 text-left text-caption text-textmuted transition-colors duration-200 hover:border-primary"
+          className="ml-1 flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-surface px-4 text-left text-caption text-textmuted transition-colors duration-200 hover:border-primary/40 hover:bg-primary-6/30"
         >
           <SearchNormal size={16} className="shrink-0" />
           <span className="min-w-0 truncate">Search events</span>
@@ -66,7 +42,7 @@ export function CompactTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   );
 }
 
-/** Bottom tab bar — exactly four anchors plus the Menu button. */
+/** Bottom tab bar â€” exactly four anchors plus the Menu button. */
 export function BottomTabs({ onOpenMenu }: { onOpenMenu: () => void }) {
   return (
     <nav
@@ -103,3 +79,4 @@ export function BottomTabs({ onOpenMenu }: { onOpenMenu: () => void }) {
     </nav>
   );
 }
+

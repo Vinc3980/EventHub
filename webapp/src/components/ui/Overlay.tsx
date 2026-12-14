@@ -50,14 +50,14 @@ export function Sheet({
         type="button"
         aria-label="Close"
         onClick={onClose}
-        className="absolute inset-0 bg-black/45"
+        className="absolute inset-0 bg-black/45 motion-overlay-fade"
         tabIndex={-1}
       />
       <div
-        className={`relative flex max-h-[88vh] w-full flex-col bg-surface shadow-dark animate-fadeup ${
+        className={`relative flex max-h-[88vh] w-full flex-col bg-surface shadow-dark ${
           variant === 'bottom'
-            ? 'rounded-t-lg tablet:rounded-base'
-            : 'mx-4 rounded-base'
+            ? 'animate-sheetup rounded-t-lg tablet:rounded-base tablet:animate-scalein'
+            : 'animate-scalein mx-4 rounded-base'
         } ${wide ? 'tablet:max-w-[720px]' : 'tablet:max-w-[560px]'}`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">

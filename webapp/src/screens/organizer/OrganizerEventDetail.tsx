@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRotateRight,
@@ -29,6 +29,8 @@ import { db } from '../../db/db';
 import { useLive } from '../../db/live';
 import { formatCurrency, formatDateLong, formatTime, relativeStamp } from '../../lib/format';
 import { Booking, Event, GuestListEntry, Message as ChatMessage, Post } from '../../models';
+import { coverCandidatesForCategory, resolveEventCover } from '../../lib/eventImagery';
+import { TILE_GRADIENT } from '../../theme/cssVars';
 import {
   EventService,
   RegistrationService,
@@ -114,32 +116,30 @@ function capitalize(value: string): string {
   return value[0].toUpperCase() + value.slice(1);
 }
 
-function Cover({ src, title }: { src: string; title: string }) {
-  const [broken, setBroken] = useState(false);
-  if (src !== '' && !broken) {
-    if (Event.isVideo(src)) {
-      return (
-        <AppVideoPlayer
-          src={src}
-          className="h-44 w-full rounded-base"
-          autoPlayMuted
-          loop
-          onError={() => setBroken(true)}
-        />
-      );
-    }
+function Cover({ src, fallbackSrc, title }: { src: string; fallbackSrc?: string[]; title: string }) {
+  if (src !== '' && Event.isVideo(src)) {
     return (
-      <CoverMedia
-        url={src}
-        alt={`${title} cover`}
-        className="h-44 w-full rounded-base object-cover"
-        onError={() => setBroken(true)}
+      <AppVideoPlayer
+        src={src}
+        className="h-44 w-full rounded-base"
+        autoPlayMuted
+        loop
       />
     );
   }
   return (
-    <div className="flex h-44 w-full items-center justify-center rounded-base bg-neutralbg" aria-hidden="true">
-      <Calendar1 size={40} className="text-textmuted" />
+    <div className="overflow-hidden rounded-base border border-border bg-neutralbg">
+      <CoverMedia
+        url={src}
+        fallbackSrc={fallbackSrc}
+        alt={title}
+        className="h-44 w-full object-cover"
+        fallback={
+          <div className="flex h-44 w-full items-center justify-center rounded-base" style={{ backgroundImage: TILE_GRADIENT }}>
+            <span className="text-title font-extrabold text-white">E</span>
+          </div>
+        }
+      />
     </div>
   );
 }
@@ -179,7 +179,7 @@ function AttendeeRow({ booking, onRemove }: { booking: Booking; onRemove: () => 
 }
 
 function GuestRow({ entry }: { entry: GuestListEntry }) {
-  const detail = [entry.organization, entry.phone].filter((part) => part !== '').join(' · ');
+  const detail = [entry.organization, entry.phone].filter((part) => part !== '').join(' Â· ');
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutralbg text-body font-bold text-textprimary">
@@ -326,7 +326,7 @@ export default function OrganizerEventDetail() {
     setWorking('duplicate');
     try {
       const newId = await eventService.duplicateEvent(eventId, uid);
-      toast('Event duplicated — pending review.', 'success');
+      toast('Event duplicated â€” pending review.', 'success');
       navigate(`/organizer/events/${newId}/edit`);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -505,7 +505,7 @@ export default function OrganizerEventDetail() {
   const checkedInCount = bookings.filter((booking) => booking.checkedIn).length;
   const confirmedCount = bookings.filter((booking) => booking.status === 'confirmed').length;
   const priceLabel = event.isFree ? 'Free' : `From ${formatCurrency(event.cheapestPrice)}`;
-  const featuredLabel = event.featuredUntil ? event.featuredUntil.substring(0, 10) : '—';
+  const featuredLabel = event.featuredUntil ? event.featuredUntil.substring(0, 10) : 'â€”';
 
   let filtered = bookings;
   if (attendeeFilter === 'checked_in') {
@@ -557,7 +557,7 @@ export default function OrganizerEventDetail() {
   return (
     <div className="space-y-5 animate-fadeup">
       <div className="space-y-3">
-        <Cover key={event.coverImageUrl} src={event.coverImageUrl} title={event.title} />
+        <Cover key={resolveEventCover(event)} src={resolveEventCover(event)} fallbackSrc={coverCandidatesForCategory(event.category)} title={event.title} />
         <div className="flex items-start gap-3">
           <h1 className="min-w-0 flex-1 text-title text-textprimary">{event.title}</h1>
           <StatusTag status={event.status} className="shrink-0" />
@@ -648,7 +648,7 @@ export default function OrganizerEventDetail() {
             onClick={() => void exportCsv()}
             disabled={working !== null}
           >
-            {working === 'export' ? 'Exporting…' : 'Export CSV'}
+            {working === 'export' ? 'Exportingâ€¦' : 'Export CSV'}
           </Button>
           {event.status === 'published' && !event.isCurrentlyFeatured && (
             <Button
@@ -688,7 +688,7 @@ export default function OrganizerEventDetail() {
               onClick={() => setPending({ kind: 'cancel-event' })}
               disabled={working !== null}
             >
-              {working === 'cancel-event' ? 'Cancelling…' : 'Cancel event'}
+              {working === 'cancel-event' ? 'Cancellingâ€¦' : 'Cancel event'}
             </Button>
             {event.status === 'published' && isPast && (
               <Button
@@ -710,7 +710,7 @@ export default function OrganizerEventDetail() {
                 onClick={() => void markCompleted()}
                 disabled={working !== null}
               >
-                {working === 'complete' ? 'Saving…' : 'Mark completed'}
+                {working === 'complete' ? 'Savingâ€¦' : 'Mark completed'}
               </Button>
             )}
           </div>
@@ -1060,3 +1060,4 @@ export default function OrganizerEventDetail() {
     </div>
   );
 }
+

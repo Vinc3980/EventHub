@@ -194,7 +194,7 @@ export default function EventAnalyticsScreen() {
         <OrgStatCard value={data.totalBookings} label="Registrations" />
         <OrgStatCard value={data.checkedIn} label="Checked in" tone="success" />
         <OrgStatCard value={data.totalBookings} label="Views" />
-        <OrgStatCard value={data.rating === null ? '—' : data.rating.toFixed(1)} label="Rating" />
+        <OrgStatCard value={data.rating === null ? 'N/A' : data.rating.toFixed(1)} label="Rating" />
       </div>
 
       <section>

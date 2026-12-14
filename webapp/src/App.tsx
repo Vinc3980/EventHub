@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './app/AuthProvider';
 import { ErrorBoundary } from './app/ErrorBoundary';
@@ -39,6 +39,9 @@ const CommunityHub = lazy(withChunkRetry(() => import('./screens/hubs/CommunityH
 const AccountHub = lazy(withChunkRetry(() => import('./screens/hubs/AccountHub')));
 const AdminHub = lazy(withChunkRetry(() => import('./screens/hubs/AdminHub')));
 const HelpHub = lazy(withChunkRetry(() => import('./screens/hubs/HelpHub')));
+const HelpCategoryScreen = lazy(
+  withChunkRetry(() => import('./screens/hubs/HelpCategoryScreen')),
+);
 const HelpArticleScreen = lazy(withChunkRetry(() => import('./screens/hubs/HelpArticleScreen')));
 const AccountSettingsScreen = lazy(
   withChunkRetry(() => import('./screens/shared/AccountSettingsScreen')),
@@ -79,6 +82,22 @@ function ScrollReset() {
   return null;
 }
 
+/**
+ * Keep the branded loading screen on screen for a short, deliberate beat the
+ * first time the app boots. Production only — dev, preview and the test suite
+ * render immediately so iteration stays fast.
+ */
+function StartupGate({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(!import.meta.env.PROD);
+  useEffect(() => {
+    if (!import.meta.env.PROD) return undefined;
+    const timer = window.setTimeout(() => setReady(true), 900);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!ready) return <FullScreenLoader label="Preparing EventHub…" />;
+  return <>{children}</>;
+}
+
 // GitHub Pages serves the build from /EventHub/ (VITE_BASE); local dev and the
 // test suite run at '/', where no basename should be applied at all.
 const routerBasename =
@@ -86,7 +105,8 @@ const routerBasename =
 
 export default function App() {
   return (
-    <BrowserRouter basename={routerBasename}>
+    <StartupGate>
+      <BrowserRouter basename={routerBasename}>
       <AuthProvider>
         <ToastProvider>
           <ScrollReset />
@@ -136,6 +156,7 @@ export default function App() {
                   <Route path="/u/:uid/followers" element={<FollowListScreen mode="followers" />} />
                   <Route path="/u/:uid/following" element={<FollowListScreen mode="following" />} />
                   <Route path="/help" element={<HelpHub />} />
+                  <Route path="/help/category/:group" element={<HelpCategoryScreen />} />
                   <Route path="/help/:slug" element={<HelpArticleScreen />} />
                 </Route>
 
@@ -244,5 +265,6 @@ export default function App() {
         </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
+    </StartupGate>
   );
 }

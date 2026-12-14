@@ -59,8 +59,8 @@ export function Composer({ autoOpen = false }: { autoOpen?: boolean }) {
       if (err instanceof MediaSizeError) {
         toast.error(
           kind === 'video'
-            ? 'That video is too large — keep it under 15 MB.'
-            : 'That image is too large — keep it under 1.5 MB.',
+            ? 'That video is too large. Keep it under 15 MB.'
+            : 'That image is too large. Keep it under 1.5 MB.',
         );
         return;
       }
@@ -109,13 +109,13 @@ export function Composer({ autoOpen = false }: { autoOpen?: boolean }) {
 
   if (!open) {
     return (
-      <div className="rounded-lg border border-border bg-surface p-3 shadow-card">
+      <div className="rounded-lg border border-feedborder bg-feedsurface p-3">
         <div className="flex items-center gap-3">
           <Avatar name={name} url={user?.avatarUrl} size={40} />
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="h-10 min-w-0 flex-1 truncate rounded-pill border border-border px-4 text-left text-body text-textmuted transition-colors duration-200 hover:border-primary hover:text-primary"
+            className="h-10 min-w-0 flex-1 truncate rounded-pill border border-feedborder bg-feedraised/50 px-4 text-left text-body text-feedmuted transition-colors duration-200 hover:border-primary hover:text-feedtext"
           >
             Share an update…
           </button>
@@ -127,7 +127,7 @@ export function Composer({ autoOpen = false }: { autoOpen?: boolean }) {
   return (
     <form
       onSubmit={submit}
-      className="rounded-lg border border-border bg-surface p-3 shadow-card animate-fadeup"
+      className="animate-fadeup rounded-lg border border-feedborder bg-feedsurface p-3"
     >
       <div className="flex items-start gap-3">
         <Avatar name={name} url={user?.avatarUrl} size={40} />
@@ -144,7 +144,7 @@ export function Composer({ autoOpen = false }: { autoOpen?: boolean }) {
               el.style.height = 'auto';
               el.style.height = `${el.scrollHeight}px`;
             }}
-            className="min-h-[72px] w-full resize-none rounded-md border border-border bg-surface px-3.5 py-3 text-body text-textprimary placeholder:text-neutral transition-colors duration-200 focus:border-primary focus:outline-none"
+            className="min-h-[72px] w-full resize-none rounded-md border border-feedborder bg-feedraised px-3.5 py-3 text-body text-feedtext placeholder:text-feedmuted transition-colors duration-200 focus:border-primary focus:outline-none"
           />
 
           {mediaUrl !== '' && (
@@ -157,13 +157,13 @@ export function Composer({ autoOpen = false }: { autoOpen?: boolean }) {
                   loop
                   playsInline
                   autoPlay
-                  className="h-24 w-[160px] rounded-md border border-border bg-neutralbg object-cover"
+                  className="h-24 w-[160px] rounded-md border border-feedborder bg-black object-cover"
                 />
               ) : (
                 <img
                   src={mediaUrl}
                   alt="Attachment preview"
-                  className="h-24 w-24 rounded-md border border-border object-cover"
+                  className="h-24 w-24 rounded-md border border-feedborder object-cover"
                 />
               )}
               <button
@@ -200,7 +200,7 @@ export function Composer({ autoOpen = false }: { autoOpen?: boolean }) {
                 Video
               </Button>
               {text.length >= SOFT_CHAR_LIMIT && (
-                <span className="text-caption text-textmuted">{text.length} characters</span>
+                <span className="text-caption text-feedmuted">{text.length} characters</span>
               )}
             </div>
             <div className="flex items-center gap-2">

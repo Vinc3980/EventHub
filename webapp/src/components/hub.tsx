@@ -73,7 +73,7 @@ export function HubTile({
               tile.danger ? 'bg-dangerbg text-danger' : 'bg-neutralbg text-textmuted'
             }`}
           >
-            {tile.count === null ? '—' : tile.count}
+            {tile.count === null ? '-' : tile.count}
           </span>
         )}
       </span>

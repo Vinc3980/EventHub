@@ -58,3 +58,6 @@ webapp/tsconfig.tsbuildinfo
 *.zip
 /$/
 
+
+# Local media backup (not part of the app)
+/_backup/

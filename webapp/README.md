@@ -49,9 +49,8 @@ npm run dev        # http://localhost:5173
 | `npm test`            | Vitest unit + service + navigation tests  |
 | `npm run test:watch`  | Vitest watch mode                         |
 | `npm run test:coverage` | Vitest with V8 coverage                 |
-| `npm run seed:media`  | Rebuild `src/services/seedMedia.ts` from `public/seed/wallpapers/` |
+| `npm run seed:media`  | Rebuild `src/services/seedMedia.ts` from `public/seed/images/` + `public/seed/videos/` |
 | `npm run seed:posters` | Generate `.poster.jpg` frames for every seed video |
-| `npm run seed:video`  | Regenerate the local feed video clips (needs `ffmpeg-static`) |
 
 ## Deployment (GitHub Pages)
 
@@ -98,23 +97,21 @@ are seeded on first run (idempotent, ~30 ms) from `src/services/seedService.ts` 
 together with 35 Home-feed posts (8 of them local `.mp4` clips) and a deterministic
 follow graph.
 
-**Seed media is local, in three layers:**
+**Seed media is local, in two layers:**
 
-- **Wallpaper bundle** — `public/seed/wallpapers/`, imported from the owner's
-  `WALLPAPERS/` folder: **83 images + 3 videos**. Event covers, event galleries and
-  image/video feed posts are drawn from it (`SEED_VERSION v6`). **Images carry no size
-  limit**; videos must stay ≤ 10 MB — `scripts/seed-media-manifest.mjs` skips anything
-  larger (the two oversized imports were re-encoded with `ffmpeg-static`). Swap files,
-  then run `npm run seed:media` to rebuild `src/services/seedMedia.ts`.
-- **Generated artwork** — category cover SVGs and avatars (`scripts/make-seed-art.mjs`)
-  plus the four feed clips (`npm run seed:video`); still used for the Create-event cover
-  presets, avatars, and as a fallback if the bundle folder is emptied. Every seed video
-  also gets a generated `.poster.jpg` first-frame poster (`npm run seed:posters`), so the
-  feed shows real video artwork instead of a black box or the old SVG.
-- **No remote URLs, no stock service** — nothing is fetched at runtime, there are no API
-  keys or media CDN config, and every seed URL must start with `/seed/` (enforced by
-  tests). The wallpaper artwork is whatever the project owner supplied; licensing sits
-  with the uploader, not a bundled stock API.
+- **Wallpaper bundle** — `public/seed/images/` (**25 WebP stills**, max 1920 px, each
+  ≤ ~300 KB) and `public/seed/videos/` (**14 muted H.264 clips**, each ≤ 10 MB with a
+  `.poster.jpg` first-frame sibling), imported from `wallpaper_images.zip`. Files are
+  category-prefixed (`wedding-`, `funeral-`, `corporate-`, `social-`), which is how the
+  manifest groups them. Event covers, galleries, avatars, profile banners and image/video
+  feed posts are all drawn from the bundle (`SEED_VERSION v8`). Videos must stay ≤ 10 MB —
+  `scripts/seed-media-manifest.mjs` reports anything larger. Swap files, then run
+  `npm run seed:media` to rebuild `src/services/seedMedia.ts`.
+- **No generated artwork, no remote URLs** — there are no SVG placeholder covers or stock
+  hotlinks left; every seed URL starts with `/seed/` (enforced by tests). Clip posters are
+  regenerated with `npm run seed:posters`, so the feed shows real video artwork instead of
+  a black box. The wallpaper artwork is whatever the project owner supplied; licensing
+  sits with the uploader, not a bundled stock API.
 
 `sandra@eventhub.app` (`att-14`) is seeded with **zero follows**, so the
 "people to follow" recommendation state is visible right after you sign in.

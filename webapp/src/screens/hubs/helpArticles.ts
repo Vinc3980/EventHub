@@ -5,7 +5,20 @@
  * `terms` and `privacy` are explicit placeholders awaiting client copy.
  */
 import type { Icon } from 'iconsax-react';
-import { Book1, Calendar1, Card, Lifebuoy, Location, Money, ShieldTick, Ticket, User } from 'iconsax-react';
+import {
+  Book1,
+  Calendar1,
+  Card,
+  Lifebuoy,
+  Location,
+  Money,
+  Note,
+  ShieldTick,
+  Ticket,
+  User,
+} from 'iconsax-react';
+
+export type HelpGroup = 'getting-started' | 'tickets' | 'hosting' | 'safety' | 'legal';
 
 export interface HelpArticle {
   slug: string;
@@ -13,8 +26,21 @@ export interface HelpArticle {
   summary: string;
   icon: Icon;
   /** Section grouping on the Help hub. */
-  group: 'getting-started' | 'tickets' | 'hosting' | 'safety' | 'legal';
-  sections: { heading?: string; body: string; bullets?: string[] }[];
+  group: HelpGroup;
+  sections: {
+    heading?: string;
+    body: string;
+    bullets?: string[];
+    /** Optional violet note rendered after the body copy. */
+    callout?: { tone?: 'info' | 'tip' | 'safety'; text: string };
+  }[];
+}
+
+export interface HelpCategory {
+  group: HelpGroup;
+  label: string;
+  description: string;
+  icon: Icon;
 }
 
 export const HELP_ARTICLES: HelpArticle[] = [
@@ -27,7 +53,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         heading: 'Create an account',
-        body: 'Every EventHub account can both attend and host — there is no separate organizer role to pick. Sign up with your email and a password, then complete your profile.',
+        body: 'Every EventHub account can both attend and host. There is no separate organizer role to pick. Sign up with your email and a password, then complete your profile.',
       },
       {
         heading: 'Find something to go to',
@@ -74,7 +100,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       },
       {
         heading: 'How it is applied',
-        body: 'The fee is deducted from the payout, so the amount you receive is the ticket price minus 2%. Attendees see the ticket price you set — the fee is not added at checkout.',
+        body: 'The fee is deducted from the payout, so the amount you receive is the ticket price minus 2%. Attendees see the ticket price you set. The fee is not added at checkout.',
         bullets: [
           'A GHS 100 ticket pays out GHS 98.',
           'A free event pays out nothing and costs nothing.',
@@ -100,8 +126,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
         bullets: [
           'Support hours: Monday to Saturday, 8:00–20:00 GMT.',
           'Have your booking reference or event link ready.',
-          'Safety issues should be raised with a report, not a support ticket.',
         ],
+        callout: {
+          tone: 'safety',
+          text: 'Safety issues should be raised with a report, not a support ticket.',
+        },
       },
     ],
   },
@@ -162,6 +191,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: 'Networks',
         body: 'MTN, Telecel and AirtelTigo wallets are supported. If a prompt times out you can request it again from My bookings.',
+        callout: {
+          tone: 'tip',
+          text: 'Approve the prompt while the checkout timer is still running — expired prompts release the seat.',
+        },
       },
     ],
   },
@@ -188,6 +221,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: 'Keep your account safe',
         body: 'Use a password you do not reuse elsewhere. You can change it from Settings → Security, and block accounts from Settings → Blocked accounts.',
+        callout: {
+          tone: 'safety',
+          text: 'EventHub will never ask for your password or your MoMo PIN by phone, email or chat.',
+        },
       },
       {
         heading: 'Who can see your profile',
@@ -198,30 +235,30 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     slug: 'terms',
     title: 'Terms of service',
-    summary: 'Placeholder — awaiting client text.',
+    summary: 'Placeholder. Awaiting client text.',
     icon: Book1,
     group: 'legal',
     sections: [
       {
-        body: 'Placeholder — the client’s Terms of service text has not been supplied yet. This article exists so the footer and navigation links resolve without a 404.',
+        body: 'Placeholder. The client’s Terms of service text has not been supplied yet. This article exists so the footer and navigation links resolve without a 404.',
       },
     ],
   },
   {
     slug: 'privacy',
     title: 'Privacy policy',
-    summary: 'Placeholder — awaiting client text.',
+    summary: 'Placeholder. Awaiting client text.',
     icon: ShieldTick,
     group: 'legal',
     sections: [
       {
-        body: 'Placeholder — the client’s Privacy policy text has not been supplied yet. This article exists so the footer and navigation links resolve without a 404.',
+        body: 'Placeholder. The client’s Privacy policy text has not been supplied yet. This article exists so the footer and navigation links resolve without a 404.',
       },
     ],
   },
 ];
 
-export const HELP_GROUP_TITLES: Record<HelpArticle['group'], string> = {
+export const HELP_GROUP_TITLES: Record<HelpGroup, string> = {
   'getting-started': 'Getting started',
   tickets: 'Tickets & payments',
   hosting: 'Hosting',
@@ -229,6 +266,73 @@ export const HELP_GROUP_TITLES: Record<HelpArticle['group'], string> = {
   legal: 'Legal',
 };
 
+/** The four browse tiles on the help index, in display order. */
+export const HELP_CATEGORIES: HelpCategory[] = [
+  {
+    group: 'getting-started',
+    label: 'Getting started',
+    description: 'Create an account, find events and buy your first ticket.',
+    icon: Book1,
+  },
+  {
+    group: 'tickets',
+    label: 'Tickets & payments',
+    description: 'MoMo, cards, refunds and everything about your tickets.',
+    icon: Ticket,
+  },
+  {
+    group: 'hosting',
+    label: 'Hosting',
+    description: 'Create, promote and run events, plus fees and payouts.',
+    icon: Calendar1,
+  },
+  {
+    group: 'safety',
+    label: 'Safety & account',
+    description: 'Reporting, account security and who can see your profile.',
+    icon: ShieldTick,
+  },
+];
+
+/** Nine articles surfaced on the index, in reading order. */
+export const HELP_FEATURED_SLUGS = [
+  'getting-started',
+  'contact-support',
+  'tickets-payments',
+  'payments-momo',
+  'platform-fees',
+  'hosting-basics',
+  'safety-reporting',
+  'account-security',
+  'venues',
+] as const;
+
 export function helpArticleFor(slug: string): HelpArticle | undefined {
   return HELP_ARTICLES.find((article) => article.slug === slug);
+}
+
+/** Legal keeps a text link row on the index but still needs a category page. */
+export const HELP_LEGAL_CATEGORY: HelpCategory = {
+  group: 'legal',
+  label: 'Legal',
+  description: 'Terms of service and privacy policy for using EventHub.',
+  icon: Note,
+};
+
+export function helpCategoryFor(group: string): HelpCategory | undefined {
+  if (group === 'legal') return HELP_LEGAL_CATEGORY;
+  return HELP_CATEGORIES.find((category) => category.group === group);
+}
+
+/** Articles in a group, in their authored order. */
+export function helpArticlesIn(group: HelpGroup): HelpArticle[] {
+  return HELP_ARTICLES.filter((article) => article.group === group);
+}
+
+/** Anchor id for a section heading — used by the On-this-page nav. */
+export function headingId(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 }

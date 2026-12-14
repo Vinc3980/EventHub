@@ -78,7 +78,7 @@ export default function BoostEventScreen() {
               tone="primary"
               icon={<Star1 size={20} />}
               title="Already featured"
-              body={`Featured until ${event.featuredUntil ? event.featuredUntil.substring(0, 10) : '—'}. Boosting again extends the window.`}
+              body={`Featured until ${event.featuredUntil ? event.featuredUntil.substring(0, 10) : 'not set'}. Boosting again extends the window.`}
             />
           </div>
         )}

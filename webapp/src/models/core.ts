@@ -1,8 +1,8 @@
-/**
- * Core models — field-for-field mirrors of the Flutter Dart models in
+﻿/**
+ * Core models â€” field-for-field mirrors of the Flutter Dart models in
  * `lib/models/`. Rows are stored in Dexie as plain objects (`toMap()`), and
  * hydrated back into these classes (`fromMap`) so the getters behave exactly
- * like the Dart getters (isFree, effectivePrice, isCurrentlyFeatured, …).
+ * like the Dart getters (isFree, effectivePrice, isCurrentlyFeatured, â€¦).
  */
 
 export function parseDate(value: unknown): Date | null {
@@ -46,6 +46,11 @@ export class User {
   blockedUids: string[];
   savedMomoNumber: string;
   savedMomoNetwork: string;
+  /** Organizer contact / verification (private). Ghana Card is never shown publicly. */
+  ghanaCardNumber: string;
+  residentialAddress: string;
+  digitalAddress: string;
+  landmark: string;
   /** organizer verification / moderation (admin actions) */
   verified: boolean;
   suspended: boolean;
@@ -70,6 +75,10 @@ export class User {
     this.blockedUids = init.blockedUids ?? [];
     this.savedMomoNumber = init.savedMomoNumber ?? '';
     this.savedMomoNetwork = init.savedMomoNetwork ?? '';
+    this.ghanaCardNumber = init.ghanaCardNumber ?? '';
+    this.residentialAddress = init.residentialAddress ?? '';
+    this.digitalAddress = init.digitalAddress ?? '';
+    this.landmark = init.landmark ?? '';
     this.verified = init.verified ?? false;
     this.suspended = init.suspended ?? false;
   }
@@ -99,6 +108,10 @@ export class User {
       blockedUids: (map.blockedUids as string[]) ?? [],
       savedMomoNumber: (map.savedMomoNumber as string) ?? '',
       savedMomoNetwork: (map.savedMomoNetwork as string) ?? '',
+      ghanaCardNumber: (map.ghanaCardNumber as string) ?? '',
+      residentialAddress: (map.residentialAddress as string) ?? '',
+      digitalAddress: (map.digitalAddress as string) ?? '',
+      landmark: (map.landmark as string) ?? '',
       verified: map.verified === true,
       suspended: map.suspended === true,
     });
@@ -125,6 +138,10 @@ export class User {
       blockedUids: this.blockedUids,
       savedMomoNumber: this.savedMomoNumber,
       savedMomoNetwork: this.savedMomoNetwork,
+      ghanaCardNumber: this.ghanaCardNumber,
+      residentialAddress: this.residentialAddress,
+      digitalAddress: this.digitalAddress,
+      landmark: this.landmark,
       verified: this.verified,
       suspended: this.suspended,
     };
@@ -207,8 +224,14 @@ export class Event {
   ownerId: string;
   title: string;
   category: EventCategory;
+  /** Programme/format name (distinct from category). */
+  programme: string;
   date: Date;
   venue: string;
+  /** Optional structured address for the venue/centre. */
+  venueAddress: string;
+  /** Linked event centre id, when selected from directory. */
+  eventCentreId: string;
   lat: number;
   lng: number;
   description: string;
@@ -226,8 +249,11 @@ export class Event {
     this.ownerId = init.ownerId;
     this.title = init.title;
     this.category = init.category ?? 'social';
+    this.programme = init.programme ?? '';
     this.date = init.date;
     this.venue = init.venue ?? '';
+    this.venueAddress = init.venueAddress ?? '';
+    this.eventCentreId = init.eventCentreId ?? '';
     this.lat = init.lat ?? 0;
     this.lng = init.lng ?? 0;
     this.description = init.description ?? '';
@@ -296,8 +322,11 @@ export class Event {
       ownerId: (map.ownerId as string) ?? '',
       title: (map.title as string) ?? '',
       category: ((map.category as string) ?? 'social') as EventCategory,
+      programme: (map.programme as string) ?? '',
       date: parseDate(map.date) ?? new Date(0),
       venue: (map.venue as string) ?? '',
+      venueAddress: (map.venueAddress as string) ?? '',
+      eventCentreId: (map.eventCentreId as string) ?? '',
       lat: Number(map.lat ?? 0),
       lng: Number(map.lng ?? 0),
       description: (map.description as string) ?? '',
@@ -319,8 +348,11 @@ export class Event {
       ownerId: this.ownerId,
       title: this.title,
       category: this.category,
+      programme: this.programme,
       date: this.date.toISOString(),
       venue: this.venue,
+      venueAddress: this.venueAddress,
+      eventCentreId: this.eventCentreId,
       lat: this.lat,
       lng: this.lng,
       description: this.description,
@@ -572,3 +604,7 @@ export class Refund {
     };
   }
 }
+
+
+
+

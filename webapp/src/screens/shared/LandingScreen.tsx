@@ -30,7 +30,7 @@ import {
   UserAdd,
   Wallet1,
 } from 'iconsax-react';
-import { Button, EventGridTile, Skeleton } from '../../components/ui';
+import { Button, CarouselItem, EventCarousel, EventGridTile, Skeleton } from '../../components/ui';
 import { useAuth } from '../../app/AuthProvider';
 import { useSavedEvents } from '../../hooks/useSavedEvents';
 import { useLive } from '../../db/live';
@@ -38,6 +38,7 @@ import { EventService } from '../../services';
 import { CATEGORY_META } from '../../layouts/nav/navConfig';
 import { CATEGORIES } from '../../lib/constants';
 import { BACKGROUND_CONFIG } from '../../theme/backgrounds';
+import { categoryGradient, coverCandidatesForCategory } from '../../lib/eventImagery';
 import type { Event } from '../../models';
 
 const QUICK_LINKS = [
@@ -48,6 +49,13 @@ const QUICK_LINKS = [
   { to: '/explore?category=corporate', label: 'Corporate', icon: Ticket },
   { to: '/explore?near=1', label: 'Near me', icon: Location },
 ];
+
+const CATEGORY_IMAGE_ALT: Record<string, string> = {
+  wedding: 'Wedding couple holding a bouquet by a lake',
+  funeral: 'Memorial candles glowing during a funeral service',
+  corporate: 'Attendees seated at a corporate conference',
+  social: 'Friends celebrating together at a party',
+};
 
 const DIFFERENTIATORS = [
   {
@@ -116,91 +124,97 @@ export default function LandingScreen() {
 
   return (
     <div className="animate-fadeup space-y-12">
-      {/* ---- Hero (auth photo under cobalt -> deepViolet gradient) --------- */}
-      <section className="relative -mx-4 -mt-4 overflow-hidden rounded-[24px] p-6 text-white shadow-popover tablet:-mx-6 tablet:p-10 wide:px-12">
-        <picture className="pointer-events-none absolute inset-0 -z-10 block h-full w-full select-none">
-          <source type="image/webp" srcSet={BACKGROUND_CONFIG.auth.srcSet} sizes="100vw" />
-          <img
-            src={BACKGROUND_CONFIG.auth.src}
-            alt=""
-            aria-hidden="true"
-            className="h-full w-full object-cover object-center"
-          />
-        </picture>
-        <div
-          className="pointer-events-none absolute inset-0 -z-10"
-          style={{
-            backgroundImage:
-              'linear-gradient(135deg, rgba(43, 95, 255, 0.88) 0%, rgba(95, 59, 126, 0.94) 100%)',
-          }}
-          aria-hidden="true"
-        />
+            {/* ---- Hero --------------------------------------------------------- */}
+      <section className="relative -mx-4 -mt-4 overflow-hidden rounded-[24px] border border-border bg-surface tablet:-mx-6">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_10%_10%,rgba(109,40,217,0.10),transparent_70%),radial-gradient(ellipse_40%_50%_at_90%_20%,rgba(139,92,246,0.10),transparent_70%)]" aria-hidden="true" />
+        <div className="relative grid items-center gap-8 px-6 py-10 tablet:px-10 tablet:py-12 desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] desktop:gap-10 wide:px-12">
+          <div className="max-w-[680px]">
+            <span className="inline-flex items-center rounded-pill border border-primary/15 bg-primary-6 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+              Made for Ghana
+            </span>
+            <h1 className="mt-5 text-[34px] font-extrabold leading-[1.1] tracking-tight text-textprimary tablet:text-[44px]">
+              Book, connect, and celebrate{' '}
+              <span className="text-primary">together.</span>
+            </h1>
+            <p className="mt-4 max-w-[560px] text-[16px] leading-7 text-textmuted">
+              From weddings and memorials to corporate workshops and parties, discover meaningful gatherings across Ghana or host your own with confidence.
+            </p>
 
-        <div className="relative z-10 mx-auto max-w-[760px] text-center">
-          <span className="inline-block rounded-pill bg-white/15 px-3.5 py-1 text-caption font-bold tracking-wider uppercase text-white/90 backdrop-blur">
-            Made for Ghana
-          </span>
-          <h1 className="mt-4 text-display font-extrabold tracking-tight text-white tablet:text-[38px] tablet:leading-tight">
-            Book, connect and celebrate together
-          </h1>
-          <p className="mx-auto mt-3 max-w-[580px] text-body text-white/85 tablet:text-[16px]">
-            From weddings and memorials to corporate workshops and parties — discover gatherings across Ghana or host your own.
-          </p>
+            <form role="search" onSubmit={submitSearch} className="relative mt-8 flex max-w-[560px] items-center">
+              <SearchNormal size={20} className="pointer-events-none absolute left-4 text-textmuted" />
+              <input
+                type="search"
+                value={term}
+                aria-label="Search events, venues, organizers"
+                placeholder="Search events, venues or organizers"
+                onChange={(event) => setTerm(event.target.value)}
+                className="h-14 w-full rounded-full border border-border bg-surface pl-12 pr-32 text-body text-textprimary shadow-card placeholder:text-neutral focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+              />
+              <button
+                type="submit"
+                className="absolute right-1.5 h-11 shrink-0 rounded-full bg-primary px-5 text-button font-bold text-white transition-colors duration-200 hover:bg-primarystrong"
+              >
+                Search
+              </button>
+            </form>
 
-          <form
-            role="search"
-            onSubmit={submitSearch}
-            className="relative mx-auto mt-8 flex max-w-[560px] items-center"
-          >
-            <SearchNormal size={20} className="pointer-events-none absolute left-4 text-textmuted" />
-            <input
-              type="search"
-              value={term}
-              aria-label="Search events, venues, organizers"
-              placeholder="Search events, venues or organizers"
-              onChange={(event) => setTerm(event.target.value)}
-              className="h-14 w-full rounded-pill border border-border bg-surface pl-12 pr-32 text-body text-textprimary shadow-card placeholder:text-neutral focus:border-primary focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="absolute right-1.5 h-11 shrink-0 rounded-pill bg-primary px-5 text-button text-white transition-[filter] duration-200 hover:brightness-95"
-            >
-              Search
-            </button>
-          </form>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {CATEGORIES.map((category) => {
+                const meta = CATEGORY_META[category];
+                return (
+                  <Link
+                    key={category}
+                    to={`/explore?category=${category}`}
+                    className="rounded-full border border-border bg-background px-3.5 py-1.5 text-[13px] font-semibold text-textmuted transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                  >
+                    {meta.label}
+                  </Link>
+                );
+              })}
+            </div>
 
-          {/* Category pills under the search bar */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            {CATEGORIES.map((category) => {
-              const meta = CATEGORY_META[category];
-              return (
-                <Link
-                  key={category}
-                  to={`/explore?category=${category}`}
-                  className="rounded-pill border border-white/25 bg-white/15 px-3.5 py-1 text-[13px] font-semibold text-white backdrop-blur transition-colors duration-200 hover:bg-white/25"
-                >
-                  {meta.label}
-                </Link>
-              );
-            })}
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button size="lg" icon={<UserAdd size={18} />} onClick={() => navigate('/signup')}>
+                Get started
+              </Button>
+              <button
+                type="button"
+                onClick={() => navigate('/login')}
+                className="inline-flex h-12 items-center justify-center rounded-base border border-border bg-surface px-6 text-button font-bold text-textprimary transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+              >
+                Log in
+              </button>
+            </div>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button size="lg" icon={<UserAdd size={18} />} onClick={() => navigate('/signup')}>
-              Get started
-            </Button>
-            <button
-              type="button"
-              onClick={() => navigate('/login')}
-              className="inline-flex h-12 items-center justify-center rounded-base border border-white/40 bg-white/10 px-6 text-button font-bold text-white backdrop-blur transition-colors duration-200 hover:bg-white/20"
-            >
-              Log in
-            </button>
+          <div className="relative mx-auto w-full max-w-[560px]">
+            <div className="overflow-hidden rounded-[20px] border border-border bg-surfaceMuted shadow-card">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-neutralbg">
+                <img
+                  src={BACKGROUND_CONFIG.auth.src}
+                  alt="People celebrating together at an event"
+                  className="h-full w-full object-cover object-center"
+                  loading="eager"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-px border-t border-border bg-border">
+                {[
+                  { label: 'Discover', value: 'Local events' },
+                  { label: 'Pay', value: 'MoMo & card' },
+                  { label: 'Host', value: 'With confidence' },
+                ].map((item) => (
+                  <div key={item.label} className="bg-surface px-4 py-3 text-center">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-primary">{item.label}</p>
+                    <p className="mt-1 text-caption font-semibold text-textprimary">{item.value}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ---- Quick links --------------------------------------------------- */}
+{/* ---- Quick links --------------------------------------------------- */}
       <section aria-label="Quick links" className="-my-4">
         <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 tablet:-mx-6 tablet:px-6 wide:px-8">
           {QUICK_LINKS.map(({ to, label, icon: Icon }) => (
@@ -218,12 +232,11 @@ export default function LandingScreen() {
 
       {/* ---- Happening this week (section 5.1) ------------------------------ */}
       {thisWeekEvents.length > 0 && (
-        <section aria-label="Happening this week">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="min-w-0 truncate text-title text-textprimary">Happening this week</h2>
-              <p className="text-caption text-textmuted">Upcoming events happening over the next 7 days</p>
-            </div>
+        <EventCarousel
+          title="Happening this week"
+          description="Upcoming events happening over the next 7 days"
+          ariaLabel="Happening this week events"
+          action={
             <Link
               to="/explore?date=weekend"
               className="inline-flex shrink-0 items-center gap-1 text-button text-primary transition-opacity duration-200 hover:opacity-80"
@@ -231,75 +244,84 @@ export default function LandingScreen() {
               See more
               <ArrowRight2 size={14} />
             </Link>
-          </div>
-          <div className="grid grid-cols-2 gap-3 tablet:grid-cols-3 wide:grid-cols-4">
-            {thisWeekEvents.map((ev) => (
+          }
+        >
+          {thisWeekEvents.map((ev) => (
+            <CarouselItem key={ev.id} className="w-[82%] max-w-[320px] tablet:w-[300px] desktop:w-[310px]">
               <EventGridTile
-                key={ev.id}
                 ev={ev}
                 saved={isSaved(ev.id)}
                 onSave={() => toggleSave(ev.id)}
                 href={`/event/${ev.id}`}
               />
-            ))}
-          </div>
-        </section>
+            </CarouselItem>
+          ))}
+        </EventCarousel>
       )}
 
       {/* ---- Featured / Newest events carousel ----------------------------- */}
-      <section aria-label="Events on EventHub">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="min-w-0 truncate text-title text-textprimary">
-              {featured.length > 0 ? 'Featured events' : 'Newest events'}
-            </h2>
-            <p className="text-caption text-textmuted">Handpicked and trending events across Ghana</p>
+      {events === undefined ? (
+        <section aria-label="Events on EventHub">
+          <div className="mb-4">
+            <h2 className="text-title font-extrabold text-textprimary">Featured events</h2>
+            <p className="mt-1 text-caption text-textmuted">Handpicked and trending events across Ghana</p>
           </div>
-          <Link
-            to="/explore"
-            className="inline-flex shrink-0 items-center gap-1 text-button text-primary transition-opacity duration-200 hover:opacity-80"
-          >
-            Explore all
-            <ArrowRight2 size={14} />
-          </Link>
-        </div>
-
-        {events === undefined ? (
           <div className="grid grid-cols-2 gap-3 tablet:grid-cols-3 wide:grid-cols-4" aria-busy="true" aria-label="Loading events">
             {[0, 1, 2, 3].map((n) => (
               <Skeleton key={n} className="h-56 w-full" />
             ))}
           </div>
-        ) : showcase.length === 0 ? (
+        </section>
+      ) : showcase.length === 0 ? (
+        <section aria-label="Events on EventHub">
+          <div className="mb-4">
+            <h2 className="text-title font-extrabold text-textprimary">Newest events</h2>
+            <p className="mt-1 text-caption text-textmuted">Handpicked and trending events across Ghana</p>
+          </div>
           <div className="rounded-[20px] border border-border bg-surface p-6 text-center shadow-card">
-            <p className="text-body text-textmuted">No published events yet — be the first to list one.</p>
+            <p className="text-body text-textmuted">No published events yet. Be the first to list one.</p>
             <div className="mt-4 flex justify-center">
               <Button icon={<Add size={18} />} onClick={() => navigate('/signup')}>
                 Create an account to host
               </Button>
             </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 tablet:grid-cols-3 wide:grid-cols-4">
-            {showcase.map((ev) => (
+        </section>
+      ) : (
+        <EventCarousel
+          title={featured.length > 0 ? 'Featured events' : 'Newest events'}
+          description="Handpicked and trending events across Ghana"
+          ariaLabel={featured.length > 0 ? 'Featured events' : 'Newest events'}
+          action={
+            <Link
+              to="/explore"
+              className="inline-flex shrink-0 items-center gap-1 text-button text-primary transition-opacity duration-200 hover:opacity-80"
+            >
+              Explore all
+              <ArrowRight2 size={14} />
+            </Link>
+          }
+        >
+          {showcase.map((ev) => (
+            <CarouselItem key={ev.id} className="w-[82%] max-w-[320px] tablet:w-[300px] desktop:w-[310px]">
               <EventGridTile
-                key={ev.id}
                 ev={ev}
                 saved={isSaved(ev.id)}
                 onSave={() => toggleSave(ev.id)}
                 href={`/event/${ev.id}`}
               />
-            ))}
-          </div>
-        )}
-      </section>
+            </CarouselItem>
+          ))}
+        </EventCarousel>
+      )}
 
-      {/* ---- Browse by category -------------------------------------------- */}
+            {/* ---- Browse by category -------------------------------------------- */}
       <section aria-label="Browse by category">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-4 flex items-end justify-between gap-4">
           <div>
-            <h2 className="min-w-0 truncate text-title text-textprimary">Browse by category</h2>
-            <p className="text-caption text-textmuted">Events tailored for each celebration and milestone</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Discover by type</p>
+            <h2 className="mt-2 min-w-0 text-title font-extrabold text-textprimary">Browse by category</h2>
+            <p className="mt-1 text-caption text-textmuted">Find events tailored to each celebration and milestone.</p>
           </div>
           <Link
             to="/explore"
@@ -309,25 +331,40 @@ export default function LandingScreen() {
             <ArrowRight2 size={14} />
           </Link>
         </div>
-        <div className="grid grid-cols-2 gap-3 tablet:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 desktop:grid-cols-4">
           {CATEGORIES.map((category) => {
             const meta = CATEGORY_META[category];
-            const Icon = meta.icon;
             return (
               <Link
                 key={category}
                 to={`/explore?category=${category}`}
-                className="flex min-w-0 flex-col rounded-[20px] border border-border bg-surface p-4 shadow-card transition-colors duration-200 hover:border-primary-14 hover:shadow-popover"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-base border border-border bg-surface shadow-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[2px] hover:border-primary/25 hover:shadow-popover focus-visible:outline-offset-4 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
-                <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary-6 text-primary">
-                  <Icon size={24} />
-                </span>
-                <span className="mt-3 block min-w-0 truncate text-subtitle text-textprimary">
-                  {meta.label}
-                </span>
-                <span className="mt-1 block min-w-0 line-clamp-2 text-caption text-textmuted">
-                  {meta.description}
-                </span>
+                <div
+                  className="relative aspect-[16/7] overflow-hidden bg-neutralbg"
+                  style={{ backgroundImage: categoryGradient(category) }}
+                >
+                  <img
+                    src={coverCandidatesForCategory(category)[0]}
+                    alt={CATEGORY_IMAGE_ALT[category] ?? `${meta.label} events`}
+                    loading="lazy"
+                    decoding="async"
+                    width={640}
+                    height={280}
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.12),transparent)]" />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col p-4">
+                  <span className="block min-w-0 text-subtitle font-bold text-textprimary">{meta.label}</span>
+                  <span className="mt-1 block min-w-0 text-caption leading-relaxed text-textmuted">
+                    {meta.description}
+                  </span>
+                  <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-primary">
+                    Browse events
+                    <ArrowRight2 size={14} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </span>
+                </div>
               </Link>
             );
           })}
@@ -335,33 +372,45 @@ export default function LandingScreen() {
       </section>
 
       {/* ---- Why EventHub (Differentiators - section 5.1 & section 2) ------- */}
-      <section aria-label="Why EventHub">
-        <div className="mb-4">
-          <h2 className="text-title font-extrabold text-textprimary">Why EventHub?</h2>
-          <p className="mt-1 text-body text-textmuted">
-            Built specifically for Ghanaian events with modern tools Eventbrite doesn&apos;t offer.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
-          {DIFFERENTIATORS.map((diff) => {
-            const Icon = diff.icon;
-            return (
-              <div
-                key={diff.title}
-                className="flex min-w-0 flex-col rounded-[20px] border border-border bg-surface p-5 shadow-card"
-              >
-                <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-primary-6 text-primary">
-                  <Icon size={24} />
-                </span>
-                <h3 className="mt-3 text-subtitle font-bold text-textprimary">{diff.title}</h3>
-                <p className="mt-1 text-caption leading-relaxed text-textmuted">{diff.description}</p>
-              </div>
-            );
-          })}
+      <section aria-label="Why EventHub" className="rounded-[20px] border border-border bg-surface px-6 py-8 tablet:px-8">
+        <div className="grid gap-8 desktop:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] desktop:items-start">
+          <div className="max-w-[440px]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Why EventHub</p>
+            <h2 className="mt-3 text-[28px] font-extrabold leading-tight tracking-tight text-textprimary tablet:text-[34px]">
+              Built for the way events happen in Ghana.
+            </h2>
+            <p className="mt-4 text-body leading-7 text-textmuted">
+              From discovery to check-in, EventHub brings the practical tools organizers and guests actually need into one clear experience.
+            </p>
+            <div className="mt-6 h-px w-20 bg-primary/25" aria-hidden="true" />
+            <p className="mt-4 text-caption leading-relaxed text-textmuted">
+              Designed for weddings, funerals, corporate gatherings, and social celebrations.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+            {DIFFERENTIATORS.map((diff, index) => {
+              const Icon = diff.icon;
+              return (
+                <article key={diff.title} className="min-w-0 border-t border-primary/15 pt-5">
+                  <div className="flex items-start gap-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-primary/12 bg-primary-6 text-primary">
+                      <Icon size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">0{index + 1}</p>
+                      <h3 className="mt-1 text-[17px] font-bold leading-snug text-textprimary">{diff.title}</h3>
+                      <p className="mt-2 text-caption leading-6 text-textmuted">{diff.description}</p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* ---- Hosting pitch -------------------------------------------------- */}
+{/* ---- Hosting pitch -------------------------------------------------- */}
       <section aria-label="Host on EventHub" className="pb-4">
         <div
           className="flex flex-col gap-4 rounded-[20px] p-6 text-white shadow-popover tablet:flex-row tablet:items-center tablet:justify-between"

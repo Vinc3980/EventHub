@@ -98,7 +98,7 @@ export default function PaymentMethodsScreen() {
       </Button>
 
       <p className="px-1 text-caption text-textmuted">
-        Saved for checkout once MoMo payments go live. This stage stores the number only —
+        Saved for checkout once MoMo payments go live. This stage stores the number only,
         payment is still simulated locally.
       </p>
 

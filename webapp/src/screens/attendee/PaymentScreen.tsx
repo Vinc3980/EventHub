@@ -272,7 +272,7 @@ export default function PaymentScreen() {
       </section>
 
       <Sheet open={soldOutOpen} onClose={() => setSoldOutOpen(false)} title="Sold out" variant="center">
-        <p className="text-body text-textmuted">This ticket type just sold out — pick another.</p>
+        <p className="text-body text-textmuted">This ticket type just sold out. Pick another.</p>
         <div className="mt-4">
           <Button fullWidth onClick={() => setSoldOutOpen(false)}>
             Close

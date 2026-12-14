@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+﻿import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/db';
@@ -22,7 +22,7 @@ describe('seedIfEmpty', () => {
     expect(await db.bookings.count()).toBeGreaterThan(0);
   });
 
-  it('is idempotent — a second run does not duplicate or wipe data', async () => {
+  it('is idempotent â€” a second run does not duplicate or wipe data', async () => {
     await seedIfEmpty();
     await db.events.put({
       id: 'manual-event',
@@ -43,7 +43,7 @@ describe('seedIfEmpty', () => {
     expect(await db.events.get('manual-event')).toBeDefined();
   });
 
-  it('only uses local /seed/ artwork — never remote URLs', async () => {
+  it('only uses local /seed/ artwork â€” never remote URLs', async () => {
     await seedIfEmpty();
 
     const events = await db.events.toArray();
@@ -101,10 +101,15 @@ describe('seedIfEmpty', () => {
     expect(videos).toBeLessThanOrEqual(9);
     expect(withComments).toBeGreaterThanOrEqual(12);
     expect(linkedToEvents).toBeGreaterThanOrEqual(8);
-    expect(posts.some((post) => post.mediaUrl === '/seed/social-clip.mp4')).toBe(true);
-    expect(posts.some((post) => post.mediaUrl === '/seed/gala-clip.mp4')).toBe(true);
-    expect(posts.some((post) => post.mediaUrl === '/seed/wedding-clip.mp4')).toBe(true);
-    expect(posts.some((post) => post.mediaUrl === '/seed/tech-clip.mp4')).toBe(true);
+
+    const usedClipUrls = new Set(
+      posts.filter((post) => post.isVideo === true).map((post) => String(post.mediaUrl ?? '')),
+    );
+    expect(usedClipUrls.size).toBeGreaterThanOrEqual(6);
+    for (const url of usedClipUrls) {
+      expect(url.startsWith('/seed/videos/')).toBe(true);
+      expect(WALLPAPER_VIDEOS).toContain(url);
+    }
 
     // Every seed video ships a generated poster frame next to the file, so the
     // feed never has to fall back to the old SVG artwork as a poster.
@@ -116,47 +121,55 @@ describe('seedIfEmpty', () => {
     }
   });
 
-  it('uses the wallpaper bundle: images imported with no size limit, videos capped', async () => {
-    const dir = join(process.cwd(), 'public', 'seed', 'wallpapers');
-    const files = readdirSync(dir);
-    const imageFiles = files.filter(
-      (name) => /\.(avif|gif|jpe?g|png|webp)$/i.test(name) && !name.endsWith('.poster.jpg'),
-    );
-    const videoFiles = files.filter((name) => /\.(m4v|mov|mp4|webm)$/i.test(name));
+  it('uses bundled category media and capped videos with poster frames', async () => {
+    const imageDir = join(process.cwd(), 'public', 'seed', 'images');
+    const videoDir = join(process.cwd(), 'public', 'seed', 'videos');
+    const imageFiles = readdirSync(imageDir).filter((name) => /\.(avif|gif|jpe?g|png|webp)$/i.test(name));
+    const videoFiles = readdirSync(videoDir).filter((name) => /\.(m4v|mov|mp4|webm)$/i.test(name));
 
-    // Every image in the bundle is imported — images carry no size limit.
+    // The seed pools are exactly the optimized stills/clips shipped in public/seed.
     expect(imageFiles.length).toBeGreaterThan(0);
     expect(WALLPAPER_IMAGES.length).toBe(imageFiles.length);
-    for (const name of imageFiles) expect(WALLPAPER_IMAGES).toContain(`/seed/wallpapers/${name}`);
+    for (const url of WALLPAPER_IMAGES) {
+      expect(url.startsWith('/seed/images/')).toBe(true);
+      const name = url.slice(url.lastIndexOf('/') + 1);
+      expect(imageFiles).toContain(name);
+      expect(statSync(join(imageDir, name)).size).toBeLessThanOrEqual(500 * 1024);
+    }
 
-    // Every imported video exists on disk and is at or under the cap.
+    // Every bundled clip exists on disk, is under the cap and ships a poster.
     expect(videoFiles.length).toBeGreaterThan(0);
     expect(WALLPAPER_VIDEOS.length).toBe(videoFiles.length);
     for (const url of WALLPAPER_VIDEOS) {
+      expect(url.startsWith('/seed/videos/')).toBe(true);
       const name = url.slice(url.lastIndexOf('/') + 1);
       expect(videoFiles).toContain(name);
-      expect(statSync(join(dir, name)).size).toBeLessThanOrEqual(SEED_VIDEO_MAX_BYTES);
+      expect(statSync(join(videoDir, name)).size).toBeLessThanOrEqual(SEED_VIDEO_MAX_BYTES);
+      expect(existsSync(join(videoDir, name.replace(/\.mp4$/i, '.poster.jpg')))).toBe(true);
     }
 
     await seedIfEmpty();
 
-    // The bundle drives event covers and feed media.
+    // Event covers use the bundled stills (a few featured heroes use clips).
     const events = await db.events.toArray();
     for (const event of events) {
-      expect(String(event.coverImageUrl ?? '')).toMatch(/^\/seed\/wallpapers\//);
+      const cover = String(event.coverImageUrl ?? '');
+      expect(cover.startsWith('/seed/images/') || cover.startsWith('/seed/videos/')).toBe(true);
     }
 
     const posts = await db.posts.toArray();
-    const wallpaperImages = posts.filter((post) =>
-      String(post.mediaUrl ?? '').startsWith('/seed/wallpapers/'),
+    const localImages = posts.filter(
+      (post) => !post.isVideo && String(post.mediaUrl ?? '').startsWith('/seed/images/'),
     );
-    expect(wallpaperImages.length).toBeGreaterThanOrEqual(10);
-    expect(
-      posts.some(
-        (post) =>
-          post.isVideo === true && String(post.mediaUrl ?? '').startsWith('/seed/wallpapers/'),
-      ),
-    ).toBe(true);
+    expect(localImages.length).toBeGreaterThanOrEqual(10);
+    expect(posts.some((post) => !post.isVideo && String(post.mediaUrl ?? '').startsWith('/seed/avatar-'))).toBe(false);
+
+    // Avatars and banners are part of the new bundle too.
+    const users = await db.users.toArray();
+    for (const user of users) {
+      expect(String(user.avatarUrl ?? '')).toMatch(/^\/seed\/images\//);
+      expect(String(user.bannerUrl ?? '')).toMatch(/^\/seed\/images\//);
+    }
   });
 
   it('seeds a follow graph with matching follower counters', async () => {
@@ -187,7 +200,7 @@ describe('seedIfEmpty', () => {
       );
     }
 
-    // att-14 is the "brand new account" — it follows nobody, so the Home
+    // att-14 is the "brand new account" â€” it follows nobody, so the Home
     // recommendation state is reachable out of the box.
     expect(follows.filter((follow) => String(follow.followerId ?? '') === 'att-14')).toHaveLength(
       0,
@@ -205,3 +218,4 @@ describe('seedIfEmpty', () => {
     }
   });
 });
+

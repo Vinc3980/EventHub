@@ -5,6 +5,7 @@ import {
   SHADOW,
   SPACING,
   backgroundTinted,
+  canvasTint,
   deepViolet,
   tailwindColors,
 } from './src/theme/tokens';
@@ -24,13 +25,13 @@ const config: Config = {
         sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
       },
       fontSize: {
-        display: ['28px', { lineHeight: '34px', fontWeight: '800', letterSpacing: '-0.3px' }],
-        title: ['20px', { lineHeight: '26px', fontWeight: '700', letterSpacing: '-0.2px' }],
+        display: ['32px', { lineHeight: '38px', fontWeight: '800', letterSpacing: '-0.4px' }],
+        title: ['22px', { lineHeight: '28px', fontWeight: '700', letterSpacing: '-0.2px' }],
         subtitle: ['16px', { lineHeight: '22px', fontWeight: '700' }],
         body: ['14px', { lineHeight: '21px', fontWeight: '500' }],
         caption: ['12px', { lineHeight: '17px', fontWeight: '500' }],
         section: ['13px', { lineHeight: '18px', fontWeight: '600' }],
-        button: ['15px', { lineHeight: '20px', fontWeight: '700' }],
+        button: ['14px', { lineHeight: '20px', fontWeight: '700' }],
       },
       spacing: {
         xs: `${SPACING.xs}px`,
@@ -48,16 +49,18 @@ const config: Config = {
         pill: `${RADIUS.pill}px`,
       },
       boxShadow: {
-        card: 'var(--eh-shadow-card, 0 4px 16px rgba(43, 95, 255, 0.07))',
+        card: 'var(--eh-shadow-card, 0 1px 2px rgba(28,24,34,0.04), 0 6px 16px rgba(28,24,34,0.04))',
         popover: SHADOW.popover,
         dark: SHADOW.dark,
       },
       backgroundImage: {
-        'explore-gradient': `linear-gradient(135deg, ${COLORS.primary} 0%, ${deepViolet} 100%)`,
+        'explore-gradient': `linear-gradient(135deg, ${COLORS.primary} 0%, ${COLORS.brandViolet} 100%)`,
         'profile-duotone': `linear-gradient(135deg, ${COLORS.primary} 0%, ${deepViolet} 60%, ${COLORS.accent} 140%)`,
-        'profile-wash': `linear-gradient(to top, rgba(43,95,255,0.35) 0%, rgba(43,95,255,0) 40%)`,
-        'feed-scrim': `linear-gradient(to bottom, rgba(22,23,26,0) 0%, rgba(22,23,26,0.85) 100%)`,
+        'profile-wash': `linear-gradient(to top, rgba(43,18,79,0.30) 0%, rgba(43,18,79,0) 40%)`,
+        'feed-scrim': `linear-gradient(to bottom, rgba(28,24,34,0) 0%, rgba(28,24,34,0.82) 100%)`,
         'tinted-page': `linear-gradient(${backgroundTinted}, ${backgroundTinted})`,
+        'canvas-tint': `linear-gradient(${canvasTint}, ${canvasTint})`,
+        'brand-panel': `linear-gradient(135deg, ${deepViolet} 0%, #3D1A6D 100%)`,
       },
       keyframes: {
         shimmer: {
@@ -72,11 +75,31 @@ const config: Config = {
           '0%': { opacity: '0', transform: 'translateY(6px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        pageenter: {
+          '0%': { opacity: '0', transform: 'translateY(6px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        overlayfade: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        sheetup: {
+          '0%': { opacity: '0', transform: 'translateY(14px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        scalein: {
+          '0%': { opacity: '0', transform: 'translateY(6px) scale(0.985)' },
+          '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+        },
       },
       animation: {
         shimmer: 'shimmer 1.4s ease-in-out infinite',
-        fadeup: 'fadeup 250ms ease-out both',
-        panelin: 'panelin 150ms ease-out both',
+        fadeup: 'fadeup 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        panelin: 'panelin 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        pageenter: 'pageenter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        overlayfade: 'overlayfade 160ms ease-out both',
+        sheetup: 'sheetup 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        scalein: 'scalein 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
       },
       screens: {
         tablet: '768px',

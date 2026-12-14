@@ -30,7 +30,7 @@ body {
   overflow-x: hidden;
 }
 
-/* Focus ring — primary, never removed */
+/* Focus ring — brand violet, never removed */
 :focus-visible {
   outline: 2px solid var(--eh-primary);
   outline-offset: 2px;
@@ -40,13 +40,14 @@ body {
 /* Responsive gutter for the shared page container */
 :root {
   --eh-gutter: 16px;
+  --eh-page-max: 1440px;
 }
 @media (min-width: 768px) {
   :root {
     --eh-gutter: 24px;
   }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
   :root {
     --eh-gutter: 32px;
   }
@@ -56,27 +57,41 @@ body {
   margin-left: auto;
   margin-right: auto;
   width: 100%;
-  max-width: 1680px;
+  max-width: var(--eh-page-max);
   padding-left: var(--eh-gutter);
   padding-right: var(--eh-gutter);
 }
 
-/* Rich backdrop overrides: card shadow and bare text */
+/*
+ * Backdrop context.
+ * "rich" is now a light, brand-tinted surface (not a dark photo wash).
+ * Dark brand fields (footer/hero panels) opt in via .brand-field / data-tone="dark".
+ */
 [data-backdrop="rich"] {
-  --eh-shadow-card: 0 6px 20px rgba(0, 0, 0, 0.20);
+  --eh-shadow-card: var(--eh-shadow-card);
 }
 
 [data-backdrop="rich"] .on-backdrop-title {
-  color: #FFFFFF !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  color: var(--eh-text-primary);
+  text-shadow: none;
 }
 
 [data-backdrop="rich"] .on-backdrop-muted {
-  color: rgba(255, 255, 255, 0.85) !important;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color: var(--eh-text-muted);
+  text-shadow: none;
 }
 
-/* Every flex/text row must truncate rather than overflow (recurring mobile bug) */
+/* Deliberate dark brand surfaces (footer, hero brand panel). */
+.brand-field,
+[data-tone="dark"] {
+  color: #ffffff;
+}
+.brand-field .on-dark-muted,
+[data-tone="dark"] .on-dark-muted {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Every flex/text row must truncate rather than overflow */
 .truncate-row {
   min-width: 0;
 }
@@ -110,7 +125,7 @@ select {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--eh-border);
+  background: #D8D3DE;
   border-radius: 999px;
 }
 ::-webkit-scrollbar-track {
@@ -125,7 +140,7 @@ select {
     scrollbar-width: none;
   }
   .glass {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.82);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
   }
@@ -141,7 +156,72 @@ select {
 }
 
 /* ---------------------------------------------------------------------------
-   Reduced motion — disable all non-essential motion (section 1.5)
+   Motion system (subtle, consistent). Uses transform/opacity only.
+   Reduced-motion users get near-instant behavior via the global media rule.
+   --------------------------------------------------------------------------- */
+:root {
+  --motion-fast: 120ms;
+  --motion-medium: 180ms;
+  --motion-slow: 220ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.motion-page-enter {
+  animation: pageenter var(--motion-medium) var(--motion-ease) both;
+  will-change: opacity, transform;
+}
+
+@keyframes pageenter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.motion-overlay-fade {
+  animation: overlayfade 160ms ease-out both;
+}
+@keyframes overlayfade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Branded loading indicator (circle of dots) */
+.eh-loader-orbit {
+  position: relative;
+  display: inline-block;
+  animation: eh-orbit-spin 2.2s linear infinite;
+}
+.eh-loader-dot-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.eh-loader-dot {
+  display: block;
+  border-radius: 999px;
+  animation: eh-dot-pulse 1.1s ease-in-out infinite;
+}
+@keyframes eh-orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes eh-dot-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.72); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eh-loader-orbit { animation: none; }
+  .eh-loader-dot { animation: none; opacity: 0.75 !important; transform: none !important; }
+}
+
+.motion-interactive {
+  transition: transform var(--motion-fast) ease, box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.motion-interactive:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* ---------------------------------------------------------------------------
+   Reduced motion — disable all non-essential motion
    --------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -17,6 +17,13 @@ export interface AppVideoPlayerProps {
   /** Start muted without the on-screen autoplay behaviour (cover-video style). */
   muted?: boolean;
   loop?: boolean;
+  /**
+   * How the video fills the wrapper. `fill` (default) stretches to the
+   * wrapper's box; `contain` keeps the original aspect ratio inside a
+   * full-width, height-capped stage (portrait clips get dark side bars, the
+   * same treatment as feed images).
+   */
+  fit?: 'fill' | 'contain';
   /** Called when the media fails to load (cover screens swap in a fallback). */
   onError?: () => void;
 }
@@ -40,6 +47,7 @@ export function AppVideoPlayer({
   autoPlayMuted = false,
   muted = false,
   loop = false,
+  fit = 'fill',
   onError,
 }: AppVideoPlayerProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -212,7 +220,11 @@ export function AppVideoPlayer({
         loop={loop}
         muted={isMuted}
         preload="metadata"
-        className="h-full w-full object-contain"
+        className={
+          fit === 'contain'
+            ? 'block h-auto w-full max-h-[inherit] object-contain'
+            : 'h-full w-full object-contain'
+        }
         onClick={togglePlay}
         onPlay={() => {
           setPlaying(true);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AddCircle, Calendar1, Edit } from 'iconsax-react';
 import { useAuth } from '../../app/AuthProvider';
@@ -6,6 +6,7 @@ import { useToast } from '../../app/ToastProvider';
 import { db } from '../../db/db';
 import { formatDateCard } from '../../lib/format';
 import { Event } from '../../models';
+import { coverCandidatesForCategory, resolveEventCover } from '../../lib/eventImagery';
 import { EventService } from '../../services';
 import { ConfirmDialog, CoverMedia, EmptyState, ErrorState, Skeleton, StatusTag, Tabs } from '../../components/ui';
 import { OrgRowLink, OrgRows, useServiceLive } from '../../components/OrgKit';
@@ -29,8 +30,8 @@ function EventRow({ ev, onSubmit }: { ev: Event; onSubmit: () => void }) {
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-neutralbg text-textmuted [&>svg]:block">
-          {ev.coverImageUrl ? (
-            <CoverMedia url={ev.coverImageUrl} className="h-full w-full object-cover" />
+          {resolveEventCover(ev) ? (
+            <CoverMedia url={resolveEventCover(ev)} fallbackSrc={coverCandidatesForCategory(ev.category)} className="h-full w-full object-cover" />
           ) : (
             <Calendar1 size={20} />
           )}
@@ -38,7 +39,7 @@ function EventRow({ ev, onSubmit }: { ev: Event; onSubmit: () => void }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body font-bold text-textprimary">{ev.title}</span>
           <span className="mt-0.5 block truncate text-caption text-textmuted">
-            {formatDateCard(ev.date)} · {ev.venue}
+            {formatDateCard(ev.date)} Â· {ev.venue}
           </span>
         </span>
       </Link>
@@ -109,7 +110,7 @@ export default function MyEventsScreen() {
     setDuplicating(ev.id);
     try {
       const newId = await eventService.duplicateEvent(ev.id, uid ?? '');
-      toast('Event duplicated — finish the new listing.', 'success');
+      toast('Event duplicated â€” finish the new listing.', 'success');
       navigate(`/organizer/events/${newId}/edit`);
     } catch (err) {
       toast(`Could not duplicate: ${err instanceof Error ? err.message : String(err)}`, 'error');
@@ -189,8 +190,8 @@ export default function MyEventsScreen() {
                 className="flex min-w-0 items-center gap-3 rounded-base border border-border bg-surface p-3 shadow-card"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-neutralbg text-textmuted">
-                  {ev.coverImageUrl ? (
-                    <CoverMedia url={ev.coverImageUrl} className="h-full w-full object-cover" />
+                  {resolveEventCover(ev) ? (
+                    <CoverMedia url={resolveEventCover(ev)} fallbackSrc={coverCandidatesForCategory(ev.category)} className="h-full w-full object-cover" />
                   ) : (
                     <Calendar1 size={18} />
                   )}
@@ -198,7 +199,7 @@ export default function MyEventsScreen() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-bold text-textprimary">{ev.title}</span>
                   <span className="block truncate text-caption text-textmuted">
-                    {formatDateCard(ev.date)} · {ev.venue}
+                    {formatDateCard(ev.date)} Â· {ev.venue}
                   </span>
                 </span>
                 <button
@@ -207,7 +208,7 @@ export default function MyEventsScreen() {
                   onClick={() => void duplicateEvent(ev)}
                   className="shrink-0 rounded-md bg-primary px-3 py-2 text-button text-white transition-[filter] duration-200 hover:brightness-95 disabled:opacity-60"
                 >
-                  {duplicating === ev.id ? 'Copying…' : 'Duplicate'}
+                  {duplicating === ev.id ? 'Copyingâ€¦' : 'Duplicate'}
                 </button>
               </div>
             ))}
@@ -270,3 +271,4 @@ export default function MyEventsScreen() {
     </div>
   );
 }
+

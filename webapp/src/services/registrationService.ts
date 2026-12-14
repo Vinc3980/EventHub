@@ -165,7 +165,7 @@ export class RegistrationService {
       );
       if (remaining <= 0) {
         throw new SoldOutException(
-          'This ticket type just sold out — pick another.',
+          'This ticket type just sold out. Pick another.',
         );
       }
     }
@@ -240,7 +240,7 @@ export class RegistrationService {
           const remaining = await this._remainingCapacity(eventId, tierName);
           if (remaining !== -1 && remaining <= 0) {
             throw new SoldOutException(
-              'This ticket type just sold out — pick another.',
+              'This ticket type just sold out. Pick another.',
             );
           }
         }
@@ -323,7 +323,7 @@ export class RegistrationService {
       const remaining = await this._remainingCapacity(eventId, tierName);
       if (remaining !== -1 && remaining <= 0) {
         throw new SoldOutException(
-          'This ticket type just sold out — pick another.',
+          'This ticket type just sold out. Pick another.',
         );
       }
     }

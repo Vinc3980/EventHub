@@ -12,28 +12,81 @@ import { formatCurrency } from '../../lib/format';
 import { COLORS } from '../../theme/tokens';
 
 // ---------------------------------------------------------------------------
-// Spinner
+// Loading indicator (EventHub branded dot orbit)
 // ---------------------------------------------------------------------------
-export function Spinner({ size = 18, className = '' }: { size?: number; className?: string }) {
+export function Spinner({ size = 20, className = '' }: { size?: number; className?: string }) {
+  const dots = Array.from({ length: 8 });
+  const dotSize = Math.max(2, Math.round(size * 0.16));
+  const radius = Math.round(size * 0.38);
   return (
     <span
-      className={`inline-block animate-spin rounded-full border-2 border-current border-t-transparent ${className}`}
+      className={`eh-loader inline-flex items-center justify-center text-primary ${className}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
-    />
+    >
+      <span className="eh-loader-orbit" style={{ width: size, height: size }}>
+        {dots.map((_, i) => {
+          const angle = (360 / dots.length) * i;
+          return (
+            <span
+              key={i}
+              className="eh-loader-dot-wrap"
+              style={{
+                width: dotSize,
+                height: dotSize,
+                marginLeft: -dotSize / 2,
+                marginTop: -dotSize / 2,
+                transform: `rotate(${angle}deg) translateY(-${radius}px)`,
+              }}
+            >
+              <span
+                className="eh-loader-dot"
+                style={{
+                  width: dotSize,
+                  height: dotSize,
+                  animationDelay: `${i * 0.09}s`,
+                  backgroundColor: i % 2 === 0 ? 'currentColor' : 'var(--eh-brand-violet)',
+                }}
+              />
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
+
+export function LoadingBlock({
+  label = 'Loading...',
+  size = 32,
+  className = '',
+  compact = false,
+}: {
+  label?: string;
+  size?: number;
+  className?: string;
+  compact?: boolean;
+}) {
+  return (
+    <div role="status" aria-live="polite" className={`flex ${compact ? 'flex-row gap-3 py-2' : 'flex-col gap-3 py-8'} items-center justify-center ${className}`}>
+      <Spinner size={size} className="text-primary" />
+      {label ? <span className="text-body text-textmuted">{label}</span> : null}
+    </div>
   );
 }
 
 /** Full-viewport loading indicator used by route changes and auth guards. */
-export function FullScreenLoader({ label = 'Loading…' }: { label?: string }) {
+export function FullScreenLoader({ label = 'Loading...' }: { label?: string }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background"
+      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background"
     >
-      <Spinner size={32} className="text-primary" />
-      <span className="text-body text-textmuted">{label}</span>
+      <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary-6">
+        <Spinner size={38} className="text-primary" />
+      </div>
+      <span className="text-body font-medium text-textmuted">{label}</span>
     </div>
   );
 }

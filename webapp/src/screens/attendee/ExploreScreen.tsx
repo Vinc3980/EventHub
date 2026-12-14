@@ -31,6 +31,7 @@ import { db } from '../../db/db';
 import { EventService } from '../../services';
 import { formatCurrency, formatDateCard } from '../../lib/format';
 import { Event, type EventCategory } from '../../models';
+import { coverCandidatesForCategory, resolveEventCover } from '../../lib/eventImagery';
 
 type CategoryFilter = EventCategory | 'all';
 type DateFilter = 'any' | 'weekend';
@@ -95,7 +96,7 @@ function EventListRow({
     <article className="flex min-w-0 items-stretch gap-3 rounded-base border border-border bg-surface p-3 transition-shadow duration-200 hover:shadow-card">
       <Link to={`/event/${ev.id}`} className="block shrink-0">
         <div className="relative h-[84px] w-[112px] overflow-hidden rounded-md bg-neutralbg">
-          <CoverMedia url={ev.coverImageUrl} className="h-full w-full object-cover" />
+          <CoverMedia url={resolveEventCover(ev)} fallbackSrc={coverCandidatesForCategory(ev.category)} className="h-full w-full object-cover" />
         </div>
       </Link>
       <div className="flex min-w-0 flex-1 flex-col justify-center">

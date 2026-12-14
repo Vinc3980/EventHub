@@ -84,3 +84,44 @@ describe('home comment icon toggle', () => {
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
   }, 30_000);
 });
+
+describe('home comments rail collapse (wide layout)', () => {
+  it('collapses, keeps the thread mounted with its draft, and reopens', async () => {
+    resizeTo(1440);
+    await renderHome();
+
+    // The rail auto-selects the first post and shows its thread.
+    expect(await screen.findByRole('heading', HEADING)).toBeInTheDocument();
+    const rail = document.getElementById('home-comments');
+    expect(rail).not.toBeNull();
+    expect(rail).toHaveAttribute('aria-hidden', 'false');
+
+    // Type a draft before collapsing; it must survive the round-trip.
+    const input = await screen.findByLabelText('Write a comment');
+    await userEvent.type(input, 'see you there');
+    expect(input).toHaveValue('see you there');
+
+    const toggle = await screen.findByRole('button', { name: /Hide comments/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+
+    // Collapsed: the column width is removed (not merely transparent)…
+    const collapse = await screen.findByRole('button', { name: /Show comments/ });
+    expect(collapse).toHaveAttribute('aria-expanded', 'false');
+    expect(rail).toHaveAttribute('aria-hidden', 'true');
+    expect(rail?.className).toContain('w-0');
+    expect(rail?.className).not.toContain('w-[360px]');
+    // …while the thread stays mounted so playback and the draft survive.
+    // It is hidden from the accessibility tree, so query with `hidden`.
+    expect(screen.getByRole('heading', { ...HEADING, hidden: true })).toBeInTheDocument();
+    expect(screen.getByLabelText('Write a comment', { selector: 'input' })).toHaveValue(
+      'see you there',
+    );
+
+    // Reopen restores the rail and the same thread.
+    await userEvent.click(collapse);
+    await waitFor(() => expect(rail).toHaveAttribute('aria-hidden', 'false'));
+    expect(rail?.className).toContain('w-[360px]');
+    expect(screen.getByLabelText('Write a comment')).toHaveValue('see you there');
+  }, 30_000);
+});

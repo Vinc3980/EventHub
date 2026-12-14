@@ -1,11 +1,11 @@
-import { db, getSeedVersion, setSeedVersion } from '../db/db';
+﻿import { db, getSeedVersion, setSeedVersion } from '../db/db';
 import { hashPassword } from '../lib/crypto';
 import { withAssetBase } from '../lib/asset';
 import { Event, EventTicket, Post, User } from '../models';
 import type { EventCategory, Role } from '../models';
-import { WALLPAPER_IMAGES, WALLPAPER_VIDEOS } from './seedMedia';
+import { CATEGORY_SEED_IMAGES, CATEGORY_SEED_VIDEOS, SEED_AVATARS, SEED_BANNERS, WALLPAPER_IMAGES, WALLPAPER_VIDEOS } from './seedMedia';
 
-export const SEED_VERSION = 'v7';
+export const SEED_VERSION = 'v9';
 
 const SEED_PASSWORD = 'demo123';
 const DAY_MS = 86_400_000;
@@ -99,7 +99,7 @@ const ATTENDEES: Person[] = [
 ];
 
 /**
- * Extra profiles that exist purely to be followable — feed recommendations.
+ * Extra profiles that exist purely to be followable â€” feed recommendations.
  * `kind` only describes how they appear in the follow graph (roles are the
  * same `user` role for everyone).
  */
@@ -120,7 +120,7 @@ interface FollowEdge {
 /**
  * Deterministic follow graph: it gives the Home feed a populated "Following"
  * tab for every demo account except `att-14`, a brand-new profile that follows
- * nobody — so the "people to follow" recommendation state is reachable.
+ * nobody â€” so the "people to follow" recommendation state is reachable.
  */
 function buildFollowEdges(): FollowEdge[] {
   const keys = new Set<string>();
@@ -186,7 +186,7 @@ const EVENT_GROUPS: EventGroup[] = [
       E('Traditional Naming Ceremony', 'wedding', 3, 'East Legon, Greater Accra', [0, 20], [100, 60], false, 0),
       E('Highlife Night Live', 'social', 12, 'National Theatre, Greater Accra', [80, 200], [600, 80], true, 10),
       E('Community Fun Fair', 'social', 18, 'Tema Community 1, Greater Accra', [0, 15], [1000, 200], false, 0),
-      E('Kofi & Akosua Engagement', 'wedding', 25, 'Mövenpick Ambassador Hotel, Greater Accra', [150], [150], false, 0),
+      E('Kofi & Akosua Engagement', 'wedding', 25, 'MÃ¶venpick Ambassador Hotel, Greater Accra', [150], [150], false, 0),
       E('Independence Day Celebration', 'social', 200, 'Independence Square, Greater Accra', [30, 100], [800, 200], true, 14),
       E('Jazz & Wine Evening', 'social', 9, 'One11 Hotel, Greater Accra', [120], [100], false, 0),
       E('Traditional Outdooring', 'wedding', 15, 'Airport Residential, Greater Accra', [0], [80], false, 0),
@@ -212,7 +212,7 @@ const EVENT_GROUPS: EventGroup[] = [
     ownerId: 'org-3',
     events: [
       E('Ghana Tech Summit 2026', 'corporate', 30, 'Kempinski Hotel, Greater Accra', [200, 500, 50], [300, 50, 100], true, 14),
-      E('Corporate Leadership Retreat', 'corporate', 45, 'Mövenpick Hotel, Ashanti', [300, 1200], [80, 20], false, 0),
+      E('Corporate Leadership Retreat', 'corporate', 45, 'MÃ¶venpick Hotel, Ashanti', [300, 1200], [80, 20], false, 0),
       E('Digital Marketing Masterclass', 'corporate', 14, 'Impact Hub Accra, Greater Accra', [150], [60], false, 0),
       E('Startup Pitch Night', 'corporate', 22, 'Ghana Tech Lab, Greater Accra', [0, 50], [200, 30], false, 0),
       E('Annual Banking Conference', 'corporate', 50, 'Labadi Beach Hotel, Greater Accra', [350, 750], [150, 40], true, 21),
@@ -226,7 +226,7 @@ const EVENT_GROUPS: EventGroup[] = [
   {
     ownerId: 'org-4',
     events: [
-      E('Celebration of Life — Nana A.', 'funeral', 7, 'National Theatre, Greater Accra', [0], [400], false, 0),
+      E('Celebration of Life: Nana A.', 'funeral', 7, 'National Theatre, Greater Accra', [0], [400], false, 0),
       E('Family Reunion & Graduation', 'social', 25, 'Kumasi Sports Hotel, Ashanti', [30, 10], [100, 50], false, 0),
       E('Mama Afia Memorial Service', 'funeral', 14, 'Ohene Djan Stadium, Greater Accra', [0], [500], false, 0),
       E('Bereavement Support Brunch', 'funeral', 35, 'Kempinski Hotel, Greater Accra', [50], [80], false, 0),
@@ -242,7 +242,7 @@ const EVENT_GROUPS: EventGroup[] = [
     ownerId: 'org-5',
     events: [
       E('Afrobeats Night with Sarkodie', 'social', 10, 'Grand Arena, Greater Accra', [80, 1000], [800, 20], true, 5),
-      E('Comedy Night — Laugh Out Accra', 'social', 18, 'Golden Tulip Hotel, Greater Accra', [60, 120], [250, 30], false, 0),
+      E('Comedy Night: Laugh Out Accra', 'social', 18, 'Golden Tulip Hotel, Greater Accra', [60, 120], [250, 30], false, 0),
       E('Reggae Roots Revival', 'social', 24, 'Bukom Boxing Arena, Greater Accra', [50], [500], false, 0),
       E('Fashion Week Ghana', 'corporate', 50, 'Accra Intl. Conference Centre', [100, 300], [200, 50], true, 30),
       E('Hiplife Block Party', 'social', 8, 'Osu Oxford Street, Greater Accra', [20], [1000], false, 0),
@@ -262,7 +262,7 @@ const EVENT_GROUPS: EventGroup[] = [
       E('Dinosaur Adventure Party', 'social', 33, 'Accra Zoo, Greater Accra', [20, 35], [60, 20], false, 0),
       E('Unicorn Magic Party', 'social', 40, 'Golden Tulip Hotel, Greater Accra', [35], [35], false, 0),
       E('Pirate Treasure Hunt Party', 'social', 47, 'Labadi Beach Hotel, Greater Accra', [25], [40], false, 0),
-      E('Frozen Winter Wonderland', 'social', 54, 'Mövenpick Hotel, Greater Accra', [45], [30], false, 0),
+      E('Frozen Winter Wonderland', 'social', 54, 'MÃ¶venpick Hotel, Greater Accra', [45], [30], false, 0),
       E('Lego Building Birthday', 'social', 61, 'East Legon Community Centre', [20], [50], false, 0),
       E('Carnival Costume Kids Party', 'social', 180, 'National Theatre, Greater Accra', [15, 30], [100, 30], false, 0),
       E('End-of-Year Kids Disco', 'social', 270, 'Kempinski Hotel, Greater Accra', [25, 50], [80, 20], false, 0),
@@ -290,7 +290,7 @@ const EVENT_GROUPS: EventGroup[] = [
       E('Wine & Cheese Tasting Night', 'social', 14, 'One11 Hotel, Greater Accra', [120], [60], false, 0),
       E('Street Food Saturday', 'social', 7, 'Osu Oxford Street, Greater Accra', [0, 15], [1000, 200], false, 0),
       E('Jollof Rice War Competition', 'social', 28, 'National Theatre, Greater Accra', [30, 80], [400, 60], true, 7),
-      E('Brunch & Bubbles', 'social', 10, 'Mövenpick Hotel, Greater Accra', [150], [80], false, 0),
+      E('Brunch & Bubbles', 'social', 10, 'MÃ¶venpick Hotel, Greater Accra', [150], [80], false, 0),
       E('Chocolate & Dessert Festival', 'social', 35, 'Kempinski Hotel, Greater Accra', [60], [200], false, 0),
       E('Cooking Masterclass with Chef', 'corporate', 18, 'Alisa Hotel North Ridge, Greater Accra', [200], [30], false, 0),
       E('Beach BBQ & Seafood Fest', 'social', 25, 'Bojo Beach Resort, Greater Accra', [40, 80], [300, 50], false, 0),
@@ -308,7 +308,7 @@ const EVENT_GROUPS: EventGroup[] = [
       E('Live Band Thursdays', 'social', 11, 'Mango House Restaurant, Greater Accra', [25], [100], false, 0),
       E('Ghana Music Awards Pre-Party', 'social', 45, 'Kempinski Hotel, Greater Accra', [100, 300], [200, 50], true, 14),
       E('Kidifest Family Concert', 'social', 60, 'Accra International Conference Centre', [20, 50], [800, 200], false, 0),
-      E('Poetry & Spoken Word Night', 'social', 30, 'Alliance Française, Greater Accra', [25], [100], false, 0),
+      E('Poetry & Spoken Word Night', 'social', 30, 'Alliance FranÃ§aise, Greater Accra', [25], [100], false, 0),
       E('International Jazz Day Concert', 'social', 210, 'National Theatre, Greater Accra', [80, 200], [400, 80], false, 0),
       E('Christmas Carol Concert', 'social', 115, 'Holy Spirit Cathedral, Greater Accra', [0, 50], [500, 100], false, 0),
     ],
@@ -320,7 +320,7 @@ const EVENT_GROUPS: EventGroup[] = [
       E('Photography Workshop & Walk', 'corporate', 14, 'Osu Heritage Trail, Greater Accra', [40], [30], false, 0),
       E('Kente Weaving Demo & Market', 'social', 28, 'Centre for National Culture, Ashanti', [10], [200], false, 0),
       E('Film Screening: Ghanaian Cinema', 'social', 10, 'Silverbird Cinemas, Greater Accra', [25], [150], false, 0),
-      E('Art & Wine Night', 'social', 17, 'Alliance Française, Greater Accra', [60], [60], false, 0),
+      E('Art & Wine Night', 'social', 17, 'Alliance FranÃ§aise, Greater Accra', [60], [60], false, 0),
       E('Sculpture in the Park', 'social', 35, 'Legon Botanical Gardens, Greater Accra', [15], [100], false, 0),
       E('Cultural Dance Showcase', 'social', 42, 'National Theatre, Greater Accra', [20, 50], [300, 60], true, 14),
       E('Creative Writing Workshop', 'corporate', 25, 'British Council, Greater Accra', [30], [40], false, 0),
@@ -364,22 +364,8 @@ const ORGANIZATIONS: Record<EventCategory, string[]> = {
   corporate: COMPANY_NAMES,
   social: SOCIAL_TABLES,
 };
-const MEDIA_POOL = [
-  '/seed/wedding.svg',
-  '/seed/funeral.svg',
-  '/seed/corporate.svg',
-  '/seed/social.svg',
-  '/seed/fallback.svg',
-];
-
-/** Video posts rotate through the generated clips first, then the imported bundle. */
-const POST_VIDEO_MEDIA = [
-  '/seed/social-clip.mp4',
-  '/seed/gala-clip.mp4',
-  '/seed/wedding-clip.mp4',
-  '/seed/tech-clip.mp4',
-  ...WALLPAPER_VIDEOS,
-];
+/** Video posts rotate through the bundled clips (see `public/seed/videos/`). */
+const POST_VIDEO_MEDIA = [...WALLPAPER_VIDEOS];
 
 function makeRandom(seed: number): () => number {
   let state = seed >>> 0;
@@ -426,20 +412,21 @@ function longitudeFor(venue: string): number {
 }
 
 function coverFor(category: EventCategory, index: number): string {
-  if (WALLPAPER_IMAGES.length > 0) return WALLPAPER_IMAGES[index % WALLPAPER_IMAGES.length];
-  return `/seed/${category}.svg`;
+  const pool = CATEGORY_SEED_IMAGES[category] ?? WALLPAPER_IMAGES;
+  return pool[index % pool.length] ?? WALLPAPER_IMAGES[0];
 }
 
 function seedUserRow(p: Person, roles: Role[], index: number, now: Date): Row {
-  const avatarIndex = (index % 6) + 1;
+  const avatar = SEED_AVATARS[index % SEED_AVATARS.length] ?? '/seed/images/social-party-group.webp';
+  const banner = SEED_BANNERS[index % SEED_BANNERS.length] ?? avatar;
   const user = new User({
     uid: p.uid,
     name: p.name,
     email: p.email,
     roles,
     bio: p.bio,
-    avatarUrl: `/seed/avatar-${avatarIndex}.svg`,
-    bannerUrl: '/seed/banner.svg',
+    avatarUrl: avatar,
+    bannerUrl: banner,
     createdAt: now,
   });
   return user.toMap();
@@ -452,6 +439,7 @@ function seedEventRow(
   now: Date,
   rand: () => number,
   index: number,
+  featuredVideos: Record<string, number>,
 ): Row {
   const date = new Date(now.getTime() + (spec.dayOffset + nextInt(rand, 3)) * DAY_MS);
   const ticketTypes = spec.prices.map(
@@ -462,13 +450,21 @@ function seedEventRow(
         capacity: spec.capacities[index],
       }),
   );
-  const cover = coverFor(spec.category, index);
+  // The first two featured events in each category get a muted hero video;
+  // everything else uses a still cover (cheap to render in dense grids).
+  const categoryVideos = CATEGORY_SEED_VIDEOS[spec.category] ?? [];
+  const used = featuredVideos[spec.category] ?? 0;
+  const useVideoCover = spec.featured && categoryVideos.length > 0 && used < 2;
+  if (useVideoCover) featuredVideos[spec.category] = used + 1;
+  const cover = useVideoCover
+    ? categoryVideos[used % categoryVideos.length]
+    : coverFor(spec.category, index);
   const mediaUrls = [cover];
-  const extraPool = WALLPAPER_IMAGES.length > 0 ? WALLPAPER_IMAGES : MEDIA_POOL;
-  const extraMedia = nextInt(rand, 3);
+  const extraPool = CATEGORY_SEED_IMAGES[spec.category] ?? WALLPAPER_IMAGES;
+  const extraMedia = nextInt(rand, 2);
   for (let i = 1; i <= extraMedia; i++) {
     const candidate = extraPool[(hashText(id) + i) % extraPool.length];
-    if (!mediaUrls.includes(candidate)) mediaUrls.push(candidate);
+    if (candidate && !mediaUrls.includes(candidate)) mediaUrls.push(candidate);
   }
   const featuredUntil =
     spec.featuredDays > 0
@@ -502,13 +498,14 @@ interface EventMeta {
 function buildEventRows(now: Date, rand: () => number): { rows: Row[]; meta: EventMeta[] } {
   const rows: Row[] = [];
   const meta: EventMeta[] = [];
+  const featuredVideos: Record<string, number> = {};
   let counter = 1;
   for (const group of EVENT_GROUPS) {
     for (const spec of group.events) {
       const id = `seed-${counter}`;
       const index = counter - 1;
       counter += 1;
-      rows.push(seedEventRow(id, group.ownerId, spec, now, rand, index));
+      rows.push(seedEventRow(id, group.ownerId, spec, now, rand, index, featuredVideos));
       meta.push({ id, ownerId: group.ownerId, spec });
     }
   }
@@ -640,7 +637,7 @@ function buildNotificationRows(meta: EventMeta[], now: Date): Row[] {
 }
 
 // ---------------------------------------------------------------------------
-// Feed posts — organizer event updates + attendee chatter for the Home feed
+// Feed posts â€” organizer event updates + attendee chatter for the Home feed
 // ---------------------------------------------------------------------------
 
 interface SeedComment {
@@ -658,7 +655,7 @@ interface SeededComment {
 
 interface SeedPost {
   authorId: string;
-  /** Index into the seeded `meta` array — keeps post → event links honest. */
+  /** Index into the seeded `meta` array â€” keeps post â†’ event links honest. */
   eventIndex?: number;
   text: string;
   hoursAgo: number;
@@ -673,9 +670,9 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-1',
     eventIndex: 0,
-    text: 'Stage build is 70 percent done at Black Star Square for Accra Music Festival 2026. Gates open 4pm sharp — see you there.',
+    text: 'Stage build is 70 percent done at Black Star Square for Accra Music Festival 2026. Gates open 4pm sharp. See you there.',
     hoursAgo: 3,
-    mediaUrl: '/seed/social-clip.mp4',
+    mediaUrl: '/seed/videos/social-party-night.mp4',
     isVideo: true,
     likeIds: ['att-1', 'att-2'],
     comments: [
@@ -686,16 +683,16 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-1',
     eventIndex: 3,
-    text: 'Rehearsal with the band went well tonight. Highlife Night Live at the National Theatre this Saturday — tickets at the gate and on EventHub.',
+    text: 'Rehearsal with the band went well tonight. Highlife Night Live at the National Theatre this Saturday. Tickets are available at the gate and on EventHub.',
     hoursAgo: 26,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
   },
   {
     authorId: 'org-1',
     eventIndex: 1,
     text: 'Final florals delivered for Kwame and Abena. What a beautiful setup at La Palm Royal. Wishing the couple a lifetime of happiness.',
     hoursAgo: 49,
-    mediaUrl: '/seed/wedding.svg',
+    mediaUrl: '/seed/images/wedding-couple-lakeside.webp',
     likeIds: ['att-4', 'att-6', 'att-9'],
     comments: [
       { authorId: 'att-4', text: 'Congratulations to the couple!' },
@@ -708,22 +705,22 @@ const FEED_POSTS: SeedPost[] = [
     eventIndex: 10,
     text: 'Decorator slots for 2026 are filling fast. Come see the Wedding Decor Showcase at Kempinski and let us plan your special day.',
     hoursAgo: 8,
-    mediaUrl: '/seed/wedding.svg',
+    mediaUrl: '/seed/images/wedding-couple-lakeside.webp',
   },
   {
     authorId: 'org-2',
     eventIndex: 14,
     text: 'Menu tasting done for the Garden Party and Networking mixer at Labadi Beach Hotel. Five days to go and everything is set.',
     hoursAgo: 31,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
     likeIds: ['att-2'],
   },
   {
     authorId: 'org-3',
     eventIndex: 20,
-    text: 'Speaker lineup confirmed for Ghana Tech Summit 2026. Early bird pricing closes on Friday — register before the tier moves.',
+    text: 'Speaker lineup confirmed for Ghana Tech Summit 2026. Early bird pricing closes on Friday, so register before the tier moves.',
     hoursAgo: 6,
-    mediaUrl: '/seed/corporate.svg',
+    mediaUrl: '/seed/images/corporate-conference-audience.webp',
     likeIds: ['att-10', 'att-2'],
     comments: [
       { authorId: 'att-10', text: 'This lineup is serious. See you there.' },
@@ -739,9 +736,9 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-5',
     eventIndex: 40,
-    text: 'One week to Afrobeats Night with Sarkodie at the Grand Arena. The production test went perfectly — this one will shake.',
+    text: 'One week to Afrobeats Night with Sarkodie at the Grand Arena. The production test went perfectly. This one will shake.',
     hoursAgo: 12,
-    mediaUrl: '/seed/gala-clip.mp4',
+    mediaUrl: '/seed/videos/corporate-gala-toast.mp4',
     isVideo: true,
     likeIds: ['att-1', 'att-3', 'att-5'],
     comments: [
@@ -753,9 +750,9 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-8',
     eventIndex: 70,
-    text: 'Vendor map is out for Taste of Ghana Food Festival — 40 vendors from every region. Jollof, waakye, kelewele and more.',
+    text: 'Vendor map is out for Taste of Ghana Food Festival, with 40 vendors from every region. Jollof, waakye, kelewele and more.',
     hoursAgo: 20,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
     likeIds: ['att-6'],
     comments: [
       { authorId: 'att-6', text: 'I am coming hungry. See you there!' },
@@ -771,9 +768,9 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-10',
     eventIndex: 90,
-    text: 'New pieces hung at Gallery 1957 this morning for the Contemporary Art Exhibition. Entry is free all week — walk in any time.',
+    text: 'New pieces hung at Gallery 1957 this morning for the Contemporary Art Exhibition. Entry is free all week, so walk in any time.',
     hoursAgo: 44,
-    mediaUrl: '/seed/fallback.svg',
+    mediaUrl: '/seed/images/social-birthday-party.webp',
   },
   {
     authorId: 'att-1',
@@ -788,9 +785,9 @@ const FEED_POSTS: SeedPost[] = [
   },
   {
     authorId: 'att-2',
-    text: 'Accra Music Festival last year was unmatched. This year looks even better — the video from the site visit says it all.',
+    text: 'Accra Music Festival last year was unmatched. This year looks even better. The video from the site visit says it all.',
     hoursAgo: 15,
-    mediaUrl: '/seed/social-clip.mp4',
+    mediaUrl: '/seed/videos/social-party-night.mp4',
     isVideo: true,
     likeIds: ['att-1', 'att-7'],
     comments: [
@@ -802,7 +799,7 @@ const FEED_POSTS: SeedPost[] = [
     authorId: 'att-3',
     text: 'Congratulations to Kojo and Ama on their wedding yesterday. Beautiful ceremony, beautiful people.',
     hoursAgo: 38,
-    mediaUrl: '/seed/wedding.svg',
+    mediaUrl: '/seed/images/wedding-couple-lakeside.webp',
     likeIds: ['att-1', 'att-2', 'att-4', 'att-9'],
     comments: [
       { authorId: 'att-4', text: 'Congratulations to them!' },
@@ -816,8 +813,8 @@ const FEED_POSTS: SeedPost[] = [
     text: 'Any recommendations for a good brunch spot in East Legon this weekend?',
     hoursAgo: 9,
     comments: [
-      { authorId: 'att-6', text: 'Try the place near the arcade — the pancakes are worth it.' },
-      { authorId: 'att-2', text: 'Mövenpick does a lovely Sunday brunch.' },
+      { authorId: 'att-6', text: 'Try the place near the arcade. The pancakes are worth it.' },
+      { authorId: 'att-2', text: 'MÃ¶venpick does a lovely Sunday brunch.' },
       { authorId: 'att-3', text: 'Following this thread.' },
     ],
   },
@@ -832,9 +829,9 @@ const FEED_POSTS: SeedPost[] = [
   },
   {
     authorId: 'att-6',
-    text: 'Street Food Saturday was a dream. Kelewele and grilled tilapia — enough said.',
+    text: 'Street Food Saturday was a dream. Kelewele and grilled tilapia, enough said.',
     hoursAgo: 29,
-    mediaUrl: '/seed/social-clip.mp4',
+    mediaUrl: '/seed/videos/social-party-night.mp4',
     isVideo: true,
     likeIds: ['att-3', 'att-4'],
     comments: [
@@ -854,7 +851,7 @@ const FEED_POSTS: SeedPost[] = [
     authorId: 'att-8',
     text: 'The photography workshop at Osu was worth every cedi. My gallery game is improving already.',
     hoursAgo: 61,
-    mediaUrl: '/seed/corporate.svg',
+    mediaUrl: '/seed/images/corporate-conference-audience.webp',
     likeIds: ['att-9'],
   },
   {
@@ -872,7 +869,7 @@ const FEED_POSTS: SeedPost[] = [
     authorId: 'att-1',
     text: 'See you all at Highlife Night Live. Front row tickets secured.',
     hoursAgo: 110,
-    mediaUrl: '/seed/gala-clip.mp4',
+    mediaUrl: '/seed/videos/corporate-gala-toast.mp4',
     isVideo: true,
     likeIds: ['att-3'],
   },
@@ -880,7 +877,7 @@ const FEED_POSTS: SeedPost[] = [
     authorId: 'att-2',
     text: 'Attended the Celebration of Life for Nana A. Somber but beautiful. Rest well, Nana.',
     hoursAgo: 126,
-    mediaUrl: '/seed/funeral.svg',
+    mediaUrl: '/seed/images/funeral-candles.webp',
     likeIds: ['att-4', 'att-9'],
     comments: [
       { authorId: 'att-4', text: 'May his soul rest in peace.' },
@@ -890,14 +887,14 @@ const FEED_POSTS: SeedPost[] = [
   },
   {
     authorId: 'att-3',
-    text: 'Who is heading to Taste of Ghana Food Festival? Table for four — join us.',
+    text: 'Who is heading to Taste of Ghana Food Festival? Table for four. Join us.',
     hoursAgo: 140,
   },
   {
     authorId: 'att-6',
     text: 'Brunch at the hotel was pure bliss. Accra knows how to do weekends properly.',
     hoursAgo: 152,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
     likeIds: ['att-4'],
   },
   {
@@ -909,9 +906,9 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-2',
     eventIndex: 15,
-    text: "Full decor walkthrough for Naa and Tetteh's traditional wedding is up — draping, florals and the head table. Book your 2026 date before the calendar fills.",
+    text: "Full decor walkthrough for Naa and Tetteh's traditional wedding is up, featuring draping, florals and the head table. Book your 2026 date before the calendar fills.",
     hoursAgo: 7,
-    mediaUrl: '/seed/wedding-clip.mp4',
+    mediaUrl: '/seed/videos/wedding-couple-outdoor.mp4',
     isVideo: true,
     likeIds: ['att-4', 'att-12'],
     comments: [
@@ -922,9 +919,9 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-3',
     eventIndex: 21,
-    text: 'Venue tour for Ghana Tech Summit 2026 — main hall, breakout rooms and the demo floor. Early bird closes Friday.',
+    text: 'Venue tour for Ghana Tech Summit 2026: main hall, breakout rooms and the demo floor. Early bird closes Friday.',
     hoursAgo: 11,
-    mediaUrl: '/seed/tech-clip.mp4',
+    mediaUrl: '/seed/videos/corporate-team-party.mp4',
     isVideo: true,
     likeIds: ['att-10', 'att-2', 'att-13'],
     comments: [
@@ -937,15 +934,15 @@ const FEED_POSTS: SeedPost[] = [
     eventIndex: 53,
     text: 'Bouncy castles delivered and tested for the Kids Birthday Bash. Face painters arrive at 9am sharp.',
     hoursAgo: 24,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
     likeIds: ['att-9'],
   },
   {
     authorId: 'org-7',
     eventIndex: 62,
-    text: 'Route map for the Accra Marathon is out — 5km, 10km and 21km options. Water stations every 3km.',
+    text: 'Route map for the Accra Marathon is out: 5km, 10km and 21km options. Water stations every 3km.',
     hoursAgo: 33,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
     likeIds: ['att-5', 'att-7'],
     comments: [
       { authorId: 'att-7', text: 'Registered for the 21km. Let us go!' },
@@ -955,16 +952,16 @@ const FEED_POSTS: SeedPost[] = [
   {
     authorId: 'org-11',
     eventIndex: 93,
-    text: 'Behind the lens at Gallery 1957 this morning — new exhibition frames are hanging all week.',
+    text: 'Behind the lens at Gallery 1957 this morning. New exhibition frames are hanging all week.',
     hoursAgo: 16,
-    mediaUrl: '/seed/fallback.svg',
+    mediaUrl: '/seed/images/social-birthday-party.webp',
     likeIds: ['att-8'],
   },
   {
     authorId: 'att-11',
     text: 'Afrobeats night at the Twist was different. Accra, we need to do that again this weekend.',
     hoursAgo: 4,
-    mediaUrl: '/seed/social.svg',
+    mediaUrl: '/seed/images/social-party-group.webp',
     likeIds: ['att-1', 'att-3', 'att-5'],
     comments: [
       { authorId: 'att-3', text: 'That set was proper. Count me in for next week.' },
@@ -973,9 +970,9 @@ const FEED_POSTS: SeedPost[] = [
   },
   {
     authorId: 'att-12',
-    text: 'Styled two bridal looks for the weekend. Which one wins — the kente or the lace?',
+    text: 'Styled two bridal looks for the weekend. Which one wins: the kente or the lace?',
     hoursAgo: 19,
-    mediaUrl: '/seed/wedding.svg',
+    mediaUrl: '/seed/images/wedding-couple-lakeside.webp',
     likeIds: ['att-4', 'att-9', 'att-1'],
     comments: [
       { authorId: 'att-4', text: 'Kente, no question.' },
@@ -986,13 +983,13 @@ const FEED_POSTS: SeedPost[] = [
     authorId: 'att-13',
     text: 'Cutting the highlight reel from Afrobeats Night. Four cameras, one very loud crowd.',
     hoursAgo: 42,
-    mediaUrl: '/seed/gala-clip.mp4',
+    mediaUrl: '/seed/videos/corporate-gala-toast.mp4',
     isVideo: true,
     likeIds: ['att-11', 'att-5'],
   },
   {
     authorId: 'att-14',
-    text: 'New in Accra and looking for weekend plans — brunch, pop-ups, galleries. What is good?',
+    text: 'New in Accra and looking for weekend plans: brunch, pop-ups, galleries. What is good?',
     hoursAgo: 6,
     comments: [
       { authorId: 'att-6', text: 'Welcome! Street Food Saturday is a must.' },
@@ -1002,20 +999,28 @@ const FEED_POSTS: SeedPost[] = [
 ];
 
 /**
- * Image posts use the imported wallpaper bundle (category SVGs only as a
- * fallback); video posts rotate through the generated clips first, then the
- * imported bundle videos. Text-only posts stay text-only.
+ * Image posts use the bundled seed stills (category-matched when the post is
+ * tied to an event); video posts rotate through the bundled clips. Text-only
+ * posts stay text-only.
  */
-function postMedia(spec: SeedPost, ordinals: { image: number; video: number }): string {
+function postMedia(
+  spec: SeedPost,
+  ordinals: { image: number; video: number },
+  category?: EventCategory,
+): string {
   if (spec.isVideo === true) {
-    const pool = POST_VIDEO_MEDIA.length > 0 ? POST_VIDEO_MEDIA : [spec.mediaUrl ?? ''];
+    const categoryVideos = category ? CATEGORY_SEED_VIDEOS[category] : [];
+    const pool = categoryVideos.length > 0 ? categoryVideos : POST_VIDEO_MEDIA;
+    if (pool.length === 0) return spec.mediaUrl ?? '';
     const url = pool[ordinals.video % pool.length] ?? '';
     ordinals.video += 1;
     return url;
   }
   if (!spec.mediaUrl) return '';
-  if (WALLPAPER_IMAGES.length > 0) {
-    const url = WALLPAPER_IMAGES[ordinals.image % WALLPAPER_IMAGES.length];
+  const categoryImages = category ? CATEGORY_SEED_IMAGES[category] : [];
+  const pool = categoryImages.length > 0 ? categoryImages : WALLPAPER_IMAGES;
+  if (pool.length > 0) {
+    const url = pool[ordinals.image % pool.length];
     ordinals.image += 1;
     return url;
   }
@@ -1025,6 +1030,7 @@ function postMedia(spec: SeedPost, ordinals: { image: number; video: number }): 
 function buildPostRows(meta: EventMeta[], now: Date): Row[] {
   const ordinals = { image: 0, video: 0 };
   return FEED_POSTS.map((spec, index) => {
+    const event = spec.eventIndex === undefined ? undefined : meta[spec.eventIndex];
     const postTime = new Date(now.getTime() - spec.hoursAgo * HOUR_MS);
     const comments: SeededComment[] = [];
     (spec.comments ?? []).forEach((comment, position) => {
@@ -1035,14 +1041,13 @@ function buildPostRows(meta: EventMeta[], now: Date): Row[] {
         createdAt: new Date(postTime.getTime() + (position + 1) * 20 * 60_000).toISOString(),
       });
     });
-    const eventId =
-      spec.eventIndex === undefined ? undefined : meta[spec.eventIndex]?.id;
+    const eventId = event?.id;
     const post = new Post({
       id: `post-${index + 1}`,
       authorId: spec.authorId,
       eventId,
       text: spec.text,
-      mediaUrl: postMedia(spec, ordinals),
+      mediaUrl: postMedia(spec, ordinals, event?.spec.category),
       isVideo: spec.isVideo ?? false,
       timestamp: postTime,
       likeIds: spec.likeIds ?? [],
@@ -1135,3 +1140,4 @@ export async function seedIfEmpty(): Promise<void> {
     await setSeedVersion(SEED_VERSION);
   });
 }
+

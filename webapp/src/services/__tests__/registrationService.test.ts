@@ -70,7 +70,7 @@ describe('RegistrationService', () => {
       .then(() => null, (err: unknown) => err);
 
     expect(error).toBeInstanceOf(SoldOutException);
-    expect((error as SoldOutException).message).toBe('This ticket type just sold out — pick another.');
+    expect((error as SoldOutException).message).toBe('This ticket type just sold out. Pick another.');
     expect(await db.registrations.count()).toBe(1);
   });
 

@@ -306,7 +306,7 @@ export default function QrScannerScreen() {
           <div className="flex flex-col items-center gap-2 text-center">
             <Profile2User size={44} className="text-textmuted" />
             <h1 className="text-subtitle text-textprimary">Search by attendee name</h1>
-            <p className="text-caption text-textmuted">Partial name search — type any part of the name</p>
+            <p className="text-caption text-textmuted">Partial name search. Type any part of the name.</p>
           </div>
           <form
             className="flex items-center gap-2"

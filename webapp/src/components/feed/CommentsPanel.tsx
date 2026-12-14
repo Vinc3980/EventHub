@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { CloseSquare, Message, Send2, Trash } from 'iconsax-react';
-import { Avatar, Button, EmptyState, ErrorState, IconButton, Input, Skeleton } from '../ui';
+import { Avatar, Button, EmptyState, ErrorState, Input, Skeleton } from '../ui';
 import { useAuth } from '../../app/AuthProvider';
 import { useToast } from '../../app/ToastProvider';
 import { useLive } from '../../db/live';
@@ -18,21 +18,29 @@ interface AuthorBrief {
  * Comment panel for a single post — used both in the desktop right column and
  * inside the mobile `Sheet`. Self-contained: it streams the post, the author
  * directory and handles its own composer.
+ *
+ * `tone="dark"` matches the immersive feed rail; the default light tone keeps
+ * the mobile Sheet consistent with the rest of the app.
  */
 export function CommentsPanel({
   postId,
   onClose,
   className = 'h-full',
+  tone = 'light',
+  closeLabel = 'Close comments',
 }: {
   postId: string;
   onClose?: () => void;
   className?: string;
+  tone?: 'light' | 'dark';
+  closeLabel?: string;
 }) {
   const { uid } = useAuth();
   const { error: showError } = useToast();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
+  const dark = tone === 'dark';
 
   const { data: post, loading, error } = useLive<Post | null>(
     () => postService.postById(postId),
@@ -56,6 +64,10 @@ export function CommentsPanel({
     ).data ?? {};
 
   const comments: PostComment[] = post?.comments ?? [];
+  const border = dark ? 'border-feedborder' : 'border-border';
+  const heading = dark ? 'text-feedtext' : 'text-textprimary';
+  const muted = dark ? 'text-feedmuted' : 'text-textmuted';
+  const bubble = dark ? 'bg-feedraised' : 'bg-neutralbg';
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -79,8 +91,8 @@ export function CommentsPanel({
   async function remove(commentId: string) {
     if (!uid) return;
     try {
-      const removed = await postService.removeComment(postId, commentId, uid);
-      if (!removed) showError('You can only delete your own comments.');
+      const removed = postService.removeComment(postId, commentId, uid);
+      if (!(await removed)) showError('You can only delete your own comments.');
     } catch (err) {
       showError(`Could not delete comment: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -88,34 +100,48 @@ export function CommentsPanel({
 
   return (
     <section className={`flex min-h-0 flex-col ${className}`} aria-label="Comments">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <h3 className="min-w-0 truncate text-subtitle text-textprimary">
-          Comments{' '}
-          <span className="font-medium text-textmuted">({comments.length})</span>
+      <header className={`flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3 ${border}`}>
+        <h3 className={`min-w-0 truncate text-subtitle ${heading}`}>
+          Comments <span className={`font-medium ${muted}`}>({comments.length})</span>
         </h3>
         {onClose && (
-          <IconButton label="Close comments" onClick={onClose}>
+          <button
+            type="button"
+            aria-label={closeLabel}
+            title={closeLabel}
+            onClick={onClose}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
+              dark
+                ? 'text-feedmuted hover:bg-white/10 hover:text-feedtext'
+                : 'text-textprimary hover:bg-primary-6'
+            }`}
+          >
             <CloseSquare size={20} />
-          </IconButton>
+          </button>
         )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {error && (
-          <ErrorState
-            title="Could not load comments."
-            onRetry={() => setRetry((n) => n + 1)}
-          />
+          <div className={dark ? 'rounded-md bg-surface p-2' : ''}>
+            <ErrorState
+              title="Could not load comments."
+              onRetry={() => setRetry((n) => n + 1)}
+            />
+          </div>
         )}
 
         {loading && (
           <div className="space-y-4" aria-busy="true" aria-label="Loading comments">
             {[0, 1, 2].map((n) => (
               <div key={n} className="flex items-start gap-2.5">
-                <Skeleton className="h-8 w-8 shrink-0" radius="rounded-full" />
+                <Skeleton
+                  className={`h-8 w-8 shrink-0 ${dark ? '!bg-white/10' : ''}`}
+                  radius="rounded-full"
+                />
                 <div className="min-w-0 flex-1 space-y-2">
-                  <Skeleton className="h-3 w-24" />
-                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className={`h-3 w-24 ${dark ? '!bg-white/10' : ''}`} />
+                  <Skeleton className={`h-3 w-full ${dark ? '!bg-white/10' : ''}`} />
                 </div>
               </div>
             ))}
@@ -123,16 +149,35 @@ export function CommentsPanel({
         )}
 
         {!loading && post === null && (
-          <EmptyState icon={<Message size={26} />} title="This post is unavailable." />
+          dark ? (
+            <div className="flex flex-col items-center px-2 py-10 text-center">
+              <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/20 text-brandviolet">
+                <Message size={24} />
+              </span>
+              <p className="text-subtitle text-feedtext">This post is unavailable.</p>
+            </div>
+          ) : (
+            <EmptyState icon={<Message size={26} />} title="This post is unavailable." />
+          )
         )}
 
         {!loading && post !== undefined && post !== null && comments.length === 0 && (
-          <EmptyState
-            icon={<Message size={26} />}
-            title="No comments yet."
-            body="Be the first to comment."
-            className="py-8"
-          />
+          dark ? (
+            <div className="flex flex-col items-center px-2 py-8 text-center">
+              <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/20 text-brandviolet">
+                <Message size={24} />
+              </span>
+              <p className="text-subtitle text-feedtext">No comments yet.</p>
+              <p className="mt-1 text-body text-feedmuted">Be the first to comment.</p>
+            </div>
+          ) : (
+            <EmptyState
+              icon={<Message size={26} />}
+              title="No comments yet."
+              body="Be the first to comment."
+              className="py-8"
+            />
+          )
         )}
 
         {!loading && post !== undefined && post !== null && comments.length > 0 && (
@@ -144,16 +189,16 @@ export function CommentsPanel({
               return (
                 <li key={comment.id} className="flex items-start gap-2.5">
                   <Avatar name={name} url={author?.avatarUrl} size={32} />
-                  <div className="min-w-0 flex-1 rounded-base bg-neutralbg px-3 py-2">
+                  <div className={`min-w-0 flex-1 rounded-base px-3 py-2 ${bubble}`}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-caption font-bold text-textprimary">
+                      <span className={`min-w-0 truncate text-caption font-bold ${heading}`}>
                         {name}
                       </span>
-                      <span className="shrink-0 text-caption text-textmuted">
+                      <span className={`shrink-0 text-caption ${muted}`}>
                         {relativeStamp(comment.createdAt)}
                       </span>
                     </div>
-                    <p className="whitespace-pre-line break-words text-body text-textprimary">
+                    <p className={`whitespace-pre-line break-words text-body ${heading}`}>
                       {comment.text}
                     </p>
                   </div>
@@ -163,7 +208,11 @@ export function CommentsPanel({
                       aria-label="Delete comment"
                       title="Delete comment"
                       onClick={() => void remove(comment.id)}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-textmuted transition-colors duration-200 hover:bg-dangerbg hover:text-danger"
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
+                        dark
+                          ? 'text-feedmuted hover:bg-danger/20 hover:text-danger'
+                          : 'text-textmuted hover:bg-dangerbg hover:text-danger'
+                      }`}
                     >
                       <Trash size={16} />
                     </button>
@@ -177,15 +226,26 @@ export function CommentsPanel({
 
       <form
         onSubmit={submit}
-        className="flex shrink-0 items-stretch gap-2 border-t border-border px-3 py-3"
+        className={`flex shrink-0 items-stretch gap-2 border-t px-3 py-3 ${border}`}
       >
-        <Input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Write a comment…"
-          aria-label="Write a comment"
-          disabled={busy || post === null}
-        />
+        {dark ? (
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Write a comment…"
+            aria-label="Write a comment"
+            disabled={busy || post === null}
+            className="h-11 min-w-0 flex-1 rounded-md border border-feedborder bg-feedraised px-3.5 text-body text-feedtext placeholder:text-feedmuted transition-colors duration-200 focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          />
+        ) : (
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Write a comment…"
+            aria-label="Write a comment"
+            disabled={busy || post === null}
+          />
+        )}
         <Button
           type="submit"
           size="md"

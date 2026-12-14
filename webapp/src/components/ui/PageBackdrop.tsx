@@ -1,13 +1,13 @@
 /**
- * Fixed photographic backdrop layer (section 4.3).
+ * Page backdrop layer.
  *
- * Sits at position: fixed; inset: 0; z-index: -1 (no background-attachment: fixed
- * scroll jank). Renders responsive WebP with LQIP placeholder, CSS-only fallback,
- * and respects Save-Data / prefers-reduced-data.
+ * Brand direction: the main interface sits on a clean white / light-neutral
+ * ground. "rich" adds a very soft violet-tinted atmosphere (subtle, no dark
+ * photo wash). "soft" is a plain light ground. "none" renders nothing.
+ *
+ * This keeps the route-level backdrop API stable while aligning the visual
+ * system to a white, professional surface with violet brand accents.
  */
-import { useEffect, useState } from 'react';
-import { BACKGROUNDS } from '../../theme/backgrounds';
-
 export interface PageBackdropProps {
   variant?: 'app' | 'auth';
   mode?: 'rich' | 'soft' | 'none';
@@ -19,83 +19,52 @@ export function PageBackdrop({
   mode = 'rich',
   className = '',
 }: PageBackdropProps) {
-  const [loaded, setLoaded] = useState(false);
-  const [reducedData, setReducedData] = useState(false);
-
-  useEffect(() => {
-    // Check Save-Data header/connection flag or prefers-reduced-data media query
-    const nav = navigator as unknown as { connection?: { saveData?: boolean } };
-    const saveData = Boolean(nav.connection?.saveData);
-    const mql = window.matchMedia('(prefers-reduced-data: reduce)');
-    setReducedData(saveData || mql.matches);
-  }, []);
-
   if (mode === 'none') {
     return null;
   }
 
-  const bg = BACKGROUNDS[variant];
+  // "rich" = gentle violet atmosphere on a light ground (used for landing/home hubs).
+  // "soft" = plain clean ground.
+  const rich = mode === 'rich';
 
   return (
     <div
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden ${className}`}
+      style={{ backgroundColor: 'var(--eh-background)' }}
     >
-      {/* CSS-only baseline: dual radial highlights + gradient. Always painted first */}
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{
-          backgroundColor: 'var(--eh-background)',
-          backgroundImage: `
-            radial-gradient(circle at 15% 20%, rgba(43, 95, 255, 0.45) 0%, transparent 45%),
-            radial-gradient(circle at 85% 80%, rgba(27, 0, 85, 0.5) 0%, transparent 50%),
-            linear-gradient(160deg, rgba(43, 95, 255, 0.78) 0%, rgba(27, 0, 85, 0.88) 100%)
-          `,
-        }}
-      />
-
-      {/* Responsive photograph (unless reduced-data is active) */}
-      {!reducedData && (
+      {rich && (
         <>
-          {/* LQIP low-quality blurred placeholder */}
           <div
-            className={`absolute inset-0 scale-105 bg-cover bg-center filter blur-lg transition-opacity duration-500 ${
-              loaded ? 'opacity-0' : 'opacity-100'
-            }`}
+            className="absolute inset-0"
             style={{
-              backgroundImage: `url(${bg.lqip})`,
+              backgroundImage: `
+                radial-gradient(ellipse 70% 45% at 12% 0%, rgba(109, 40, 217, 0.10) 0%, transparent 70%),
+                radial-gradient(ellipse 55% 40% at 88% 8%, rgba(139, 92, 246, 0.08) 0%, transparent 70%)
+              `,
             }}
           />
-
-          <picture>
-            <source srcSet={bg.srcSet} type="image/webp" />
-            <img
-              src={bg.src}
-              alt={bg.alt}
-              loading="eager"
-              decoding="async"
-              fetchPriority="high"
-              onLoad={() => setLoaded(true)}
-              className={`h-full w-full object-cover object-center transition-opacity duration-700 ${
-                loaded ? 'opacity-100' : 'opacity-0'
-              } ${mode === 'soft' ? 'filter blur-2xl scale-110' : ''}`}
-            />
-          </picture>
+          <div
+            className="absolute inset-x-0 top-0 h-[420px]"
+            style={{
+              backgroundImage:
+                'linear-gradient(180deg, rgba(109, 40, 217, 0.05) 0%, rgba(252, 250, 253, 0) 100%)',
+            }}
+          />
         </>
       )}
-
-      {/* Rich overlay vs Soft tinted wash */}
-      {mode === 'rich' ? (
+      {/* Auth gets a slightly more composed neutral/violet wash, still light. */}
+      {variant === 'auth' && (
         <div
           className="absolute inset-0"
           style={{
-            backgroundImage:
-              'linear-gradient(160deg, rgba(43, 95, 255, 0.78) 0%, rgba(27, 0, 85, 0.88) 100%)',
+            backgroundImage: `
+              radial-gradient(ellipse 60% 50% at 20% 10%, rgba(109, 40, 217, 0.10) 0%, transparent 70%),
+              radial-gradient(ellipse 50% 45% at 80% 90%, rgba(139, 92, 246, 0.08) 0%, transparent 70%),
+              linear-gradient(180deg, #F8F5FC 0%, #FCFAFD 100%)
+            `,
           }}
         />
-      ) : (
-        /* Soft mode: ≥90% background-tinted wash heavily muting the photo */
-        <div className="absolute inset-0 bg-background/92 backdrop-blur-3xl" />
       )}
     </div>
   );

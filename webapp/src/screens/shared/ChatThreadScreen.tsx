@@ -522,7 +522,7 @@ export default function ChatThreadScreen() {
         <div className="flex items-center justify-center gap-2 rounded-base bg-neutralbg px-4 py-4">
           <Lock size={16} className="shrink-0 text-textmuted" />
           <p className="max-w-full text-center text-[13px] text-textmuted">
-            This event has ended — chat is now read-only
+            This event has ended. Chat is now read-only
           </p>
         </div>
       ) : (
