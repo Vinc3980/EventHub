@@ -156,6 +156,41 @@ export class AuthService {
     return saved;
   }
 
+  /**
+   * Bookmarks/unbookmarks a feed post. Stored on the user row like
+   * `savedEventIds`; the array is deduplicated so a double tap cannot create
+   * two records.
+   */
+  async toggleSavePost(uid: string, postId: string): Promise<string[]> {
+    const existing = await db.users.get(uid);
+    if (!existing) return [];
+    const saved = new Set((existing.savedPostIds as string[]) ?? []);
+    if (saved.has(postId)) saved.delete(postId);
+    else saved.add(postId);
+    const next = Array.from(saved);
+    await db.users.put({ ...existing, savedPostIds: next });
+    return next;
+  }
+
+  /** Hides a post from this user's feed (reversible only through storage). */
+  async hidePost(uid: string, postId: string): Promise<void> {
+    const existing = await db.users.get(uid);
+    if (!existing) return;
+    const hidden = new Set((existing.hiddenPostIds as string[]) ?? []);
+    if (hidden.has(postId)) return;
+    hidden.add(postId);
+    await db.users.put({ ...existing, hiddenPostIds: Array.from(hidden) });
+  }
+
+  async unhidePost(uid: string, postId: string): Promise<void> {
+    const existing = await db.users.get(uid);
+    if (!existing) return;
+    const hidden = ((existing.hiddenPostIds as string[]) ?? []).filter(
+      (id) => id !== postId,
+    );
+    await db.users.put({ ...existing, hiddenPostIds: hidden });
+  }
+
   async updateProfile({
     uid,
     name,
@@ -299,4 +334,7 @@ export class AuthException extends Error {
     return this.message;
   }
 }
+
+
+export const authService = new AuthService();
 

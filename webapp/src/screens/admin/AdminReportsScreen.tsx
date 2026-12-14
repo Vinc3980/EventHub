@@ -26,7 +26,9 @@ const TABS = [
 ];
 
 function targetLink(report: Report): string {
-  return report.targetType === 'user' ? `/u/${report.targetId}` : `/event/${report.targetId}`;
+  if (report.targetType === 'user') return `/u/${report.targetId}`;
+  if (report.targetType === 'post') return `/home?post=${report.targetId}`;
+  return `/event/${report.targetId}`;
 }
 
 export default function AdminReportsScreen() {
@@ -36,10 +38,11 @@ export default function AdminReportsScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data, loading, error } = useLive(async () => {
-    const [reports, users, events] = await Promise.all([
+    const [reports, users, events, posts] = await Promise.all([
       db.reports.toArray(),
       db.users.toArray(),
       db.events.toArray(),
+      db.posts.toArray(),
     ]);
     const nameById = new Map<string, string>();
     for (const user of users) {
@@ -49,12 +52,22 @@ export default function AdminReportsScreen() {
     for (const event of events) {
       titleById.set(String(event.id ?? ''), String(event.title ?? ''));
     }
+    const postTextById = new Map<string, string>();
+    for (const post of posts) {
+      const text = String(post.text ?? '').trim();
+      postTextById.set(
+        String(post.id ?? ''),
+        text.length > 0 ? text.slice(0, 60) : 'Media post',
+      );
+    }
     const items: ReportItem[] = reports.map((row) => {
       const report = Report.fromMap(String(row.id ?? ''), row);
       const targetLabel =
         report.targetType === 'user'
           ? nameById.get(report.targetId) ?? 'Deleted profile'
-          : titleById.get(report.targetId) ?? 'Deleted event';
+          : report.targetType === 'post'
+            ? postTextById.get(report.targetId) ?? 'Deleted post'
+            : titleById.get(report.targetId) ?? 'Deleted event';
       return {
         report,
         targetLabel,

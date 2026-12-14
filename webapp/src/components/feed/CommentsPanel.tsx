@@ -234,6 +234,7 @@ export function CommentsPanel({
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Write a comment…"
             aria-label="Write a comment"
+            data-comment-input="true"
             disabled={busy || post === null}
             className="h-11 min-w-0 flex-1 rounded-md border border-feedborder bg-feedraised px-3.5 text-body text-feedtext placeholder:text-feedmuted transition-colors duration-200 focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
           />
@@ -243,6 +244,7 @@ export function CommentsPanel({
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Write a comment…"
             aria-label="Write a comment"
+            data-comment-input="true"
             disabled={busy || post === null}
           />
         )}

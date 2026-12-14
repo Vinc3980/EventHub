@@ -91,7 +91,8 @@ export function useTicketCounts(): TicketCounts {
 
 export function useSavedCount(): number | null {
   const { user } = useAuth();
-  return user ? (user.savedEventIds ?? []).length : null;
+  if (!user) return null;
+  return (user.savedEventIds ?? []).length + (user.savedPostIds ?? []).length;
 }
 
 export interface CommunityCounts {

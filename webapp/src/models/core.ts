@@ -39,6 +39,10 @@ export class User {
   following: number;
   createdAt: Date;
   savedEventIds: string[];
+  /** Bookmarked feed posts (deduplicated). */
+  savedPostIds: string[];
+  /** Posts this user hid from their own feed. */
+  hiddenPostIds: string[];
   remindersEnabled: boolean;
   messageNotifsEnabled: boolean;
   followerNotifsEnabled: boolean;
@@ -68,6 +72,8 @@ export class User {
     this.following = init.following ?? 0;
     this.createdAt = init.createdAt;
     this.savedEventIds = init.savedEventIds ?? [];
+    this.savedPostIds = init.savedPostIds ?? [];
+    this.hiddenPostIds = init.hiddenPostIds ?? [];
     this.remindersEnabled = init.remindersEnabled ?? true;
     this.messageNotifsEnabled = init.messageNotifsEnabled ?? true;
     this.followerNotifsEnabled = init.followerNotifsEnabled ?? true;
@@ -101,6 +107,8 @@ export class User {
       following: Number(map.following ?? 0),
       createdAt: parseDate(map.createdAt) ?? new Date(0),
       savedEventIds: (map.savedEventIds as string[]) ?? [],
+      savedPostIds: (map.savedPostIds as string[]) ?? [],
+      hiddenPostIds: (map.hiddenPostIds as string[]) ?? [],
       remindersEnabled: map.remindersEnabled !== false,
       messageNotifsEnabled: map.messageNotifsEnabled !== false,
       followerNotifsEnabled: map.followerNotifsEnabled !== false,
@@ -131,6 +139,8 @@ export class User {
       following: this.following,
       createdAt: this.createdAt.toISOString(),
       savedEventIds: this.savedEventIds,
+      savedPostIds: this.savedPostIds,
+      hiddenPostIds: this.hiddenPostIds,
       remindersEnabled: this.remindersEnabled,
       messageNotifsEnabled: this.messageNotifsEnabled,
       followerNotifsEnabled: this.followerNotifsEnabled,

@@ -23,14 +23,16 @@ import { CommentsPanel } from '../../components/feed/CommentsPanel';
 import { Composer } from '../../components/feed/Composer';
 import { PostFrame, PostFrameSkeleton } from '../../components/feed/PostFrame';
 import { SuggestedUsers } from '../../components/SuggestedUsers';
+import { EventReportDialog } from '../../components/EventReportDialog';
 import { effectiveRole, useAuth } from '../../app/AuthProvider';
 import { useToast } from '../../app/ToastProvider';
 import { useBookings } from '../../components/SocialData';
 import { db } from '../../db/db';
 import { useLive } from '../../db/live';
 import { useIsWide } from '../../hooks/useBreakpoint';
-import { followService, postService } from '../../services';
+import { authService, followService, postService } from '../../services';
 import { formatDateCard } from '../../lib/format';
+import { copyText, eventLink, postLink, shareLink } from '../../lib/share';
 import { Event, type Post } from '../../models';
 
 type FeedTab = 'foryou' | 'following';
@@ -38,6 +40,13 @@ type FeedTab = 'foryou' | 'following';
 interface AuthorBrief {
   name: string;
   avatarUrl: string;
+}
+
+interface EventBrief {
+  id: string;
+  title: string;
+  category: string;
+  date: Date;
 }
 
 interface FeedNavItem {
@@ -56,7 +65,7 @@ function greetingForHour(hour: number): string {
 
 export default function HomeScreen() {
   const { uid, user } = useAuth();
-  const { error: showError } = useToast();
+  const { error: showError, success: showSuccess } = useToast();
   const isWide = useIsWide();
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
@@ -65,6 +74,10 @@ export default function HomeScreen() {
   const [retry, setRetry] = useState(0);
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [sheetPostId, setSheetPostId] = useState<string | null>(null);
+  const [reportPost, setReportPost] = useState<Post | null>(null);
+  const [highlightPostId, setHighlightPostId] = useState<string | null>(() =>
+    params.get('post'),
+  );
   // The right rail can be collapsed so the media feed takes the full width.
   const [commentsOpen, setCommentsOpen] = useState(true);
   // `?compose=1` opens the composer once; the param is dropped so a reload
@@ -73,6 +86,9 @@ export default function HomeScreen() {
   // Set when the user explicitly closes the comments (via the post icon), so
   // the auto-select effect below does not immediately reopen the first post.
   const manuallyClosed = useRef(false);
+  // Set when a user action opens the comments, so the composer receives focus
+  // once (but a passive auto-selection on load does not steal focus).
+  const pendingCommentFocus = useRef(false);
 
   // User bookings and next upcoming event text
   const { data: bookings } = useBookings(uid);
@@ -152,13 +168,19 @@ export default function HomeScreen() {
       [retry],
     ).data ?? {};
 
-  const eventTitles =
-    useLive<Record<string, string>>(
+  const eventDetails =
+    useLive<Record<string, EventBrief>>(
       async () => {
         const rows = await db.events.toArray();
-        const map: Record<string, string> = {};
+        const map: Record<string, EventBrief> = {};
         for (const row of rows) {
-          map[String(row.id ?? '')] = String(row.title ?? '');
+          const eventId = String(row.id ?? '');
+          map[eventId] = {
+            id: eventId,
+            title: String(row.title ?? ''),
+            category: String(row.category ?? ''),
+            date: new Date(String(row.date ?? '')),
+          };
         }
         return map;
       },
@@ -166,6 +188,17 @@ export default function HomeScreen() {
     ).data ?? {};
 
   const feed = posts ?? [];
+  const savedPostIds = user?.savedPostIds ?? [];
+  const hiddenPostIds = user?.hiddenPostIds ?? [];
+  const blockedUids = user?.blockedUids ?? [];
+  // Hidden posts and blocked creators never appear in this viewer's feed.
+  const visibleFeed =
+    hiddenPostIds.length === 0 && blockedUids.length === 0
+      ? feed
+      : feed.filter(
+          (post) =>
+            !hiddenPostIds.includes(post.id) && !blockedUids.includes(post.authorId),
+        );
   const selectedPost = feed.find((post) => post.id === selectedPostId);
   const selectedCommentCount = selectedPost?.comments.length ?? 0;
 
@@ -207,6 +240,59 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A shared `?post=<id>` link opens that post's comments and scrolls to it.
+  //
+  // The param is deliberately left in the URL: `AppShell` re-mounts the page
+  // whenever the location (including its search string) changes, so clearing
+  // it here would reset this component and lose the selection. The ref makes
+  // the link apply once per id instead of on every live feed update.
+  const handledDeepLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (posts === undefined) return;
+    const sharedId = params.get('post');
+    if (!sharedId || handledDeepLink.current === sharedId) return;
+    const isPresent = posts.some((post) => post.id === sharedId);
+    if (!isPresent) {
+      // The target may only exist in the For You feed.
+      if (tab !== 'foryou') setTab('foryou');
+      return;
+    }
+    handledDeepLink.current = sharedId;
+    manuallyClosed.current = false;
+    setSelectedPostId(sharedId);
+    setCommentsOpen(true);
+    setHighlightPostId(sharedId);
+    window.setTimeout(() => {
+      document.getElementById(`post-${sharedId}`)?.scrollIntoView?.({
+        block: 'center',
+        behavior: 'smooth',
+      });
+    }, 120);
+  }, [posts, tab, params]);
+
+  // Fade the shared-post emphasis after a few seconds.
+  useEffect(() => {
+    if (!highlightPostId) return;
+    const timer = window.setTimeout(() => setHighlightPostId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [highlightPostId]);
+
+  // Focus the comment composer when the user opens comments (not on the
+  // passive first-post selection at load).
+  useEffect(() => {
+    if (!pendingCommentFocus.current) return;
+    const open = isWide ? commentsOpen : sheetPostId !== null;
+    if (!open || !selectedPostId) return;
+    pendingCommentFocus.current = false;
+    const timer = window.setTimeout(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        '[data-comment-input="true"]',
+      );
+      input?.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [isWide, commentsOpen, sheetPostId, selectedPostId]);
+
   const firstName = (user?.name ?? '').trim().split(/\s+/)[0] ?? '';
   const greeting = greetingForHour(new Date().getHours());
 
@@ -215,10 +301,13 @@ export default function HomeScreen() {
       // The rail stays mounted and keeps its selected post; the toggle only
       // changes how much horizontal space it occupies.
       if (selectedPostId === postId) {
-        setCommentsOpen((open) => !open);
+        const nextOpen = !commentsOpen;
+        setCommentsOpen(nextOpen);
+        pendingCommentFocus.current = nextOpen;
       } else {
         setSelectedPostId(postId);
         setCommentsOpen(true);
+        pendingCommentFocus.current = true;
       }
       manuallyClosed.current = false;
       return;
@@ -233,6 +322,7 @@ export default function HomeScreen() {
       return;
     }
     manuallyClosed.current = false;
+    pendingCommentFocus.current = true;
     setSelectedPostId(postId);
     setSheetPostId(postId);
   }
@@ -245,6 +335,88 @@ export default function HomeScreen() {
     postService.toggleLike(post.id, uid).catch((err: unknown) => {
       showError(`Could not update like: ${err instanceof Error ? err.message : String(err)}`);
     });
+  }
+
+  async function handleSavePost(post: Post) {
+    if (!uid) {
+      showError('Sign in to save posts.');
+      return;
+    }
+    const wasSaved = savedPostIds.includes(post.id);
+    try {
+      await authService.toggleSavePost(uid, post.id);
+      showSuccess(wasSaved ? 'Removed from saved.' : 'Saved to your collection.');
+    } catch (err) {
+      showError(
+        `Could not update saved posts: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  async function handleFollowCreator(creatorId: string) {
+    if (!uid) {
+      showError('Sign in to follow creators.');
+      return;
+    }
+    if (creatorId === uid) {
+      showError('You cannot follow yourself.');
+      return;
+    }
+    const wasFollowing = followingIds.includes(creatorId);
+    try {
+      await followService.toggleFollow(uid, creatorId);
+      showSuccess(wasFollowing ? 'Unfollowed.' : 'Following.');
+    } catch (err) {
+      showError(
+        `Could not update follow: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  async function handleSharePost(post: Post) {
+    const authorName = profiles[post.authorId]?.name ?? 'EventHub';
+    const eventTitle = post.eventId ? eventDetails[post.eventId]?.title : undefined;
+    const outcome = await shareLink({
+      title: eventTitle && eventTitle.length > 0 ? eventTitle : `Post by ${authorName}`,
+      text: post.text.trim().slice(0, 140),
+      url: postLink(post.id),
+    });
+    if (outcome === 'shared') showSuccess('Shared.');
+    else if (outcome === 'copied') showSuccess('Link copied to clipboard.');
+    else if (outcome === 'failed') showError('Could not share this post. Try copying the link.');
+  }
+
+  async function handleCopyPostLink(post: Post) {
+    const ok = await copyText(postLink(post.id));
+    if (ok) showSuccess('Post link copied.');
+    else showError('Could not copy the link.');
+  }
+
+  async function handleCopyEventLink(eventId: string) {
+    const ok = await copyText(eventLink(eventId));
+    if (ok) showSuccess('Event link copied.');
+    else showError('Could not copy the event link.');
+  }
+
+  async function handleHidePost(post: Post) {
+    if (!uid) {
+      showError('Sign in to hide posts.');
+      return;
+    }
+    try {
+      await authService.hidePost(uid, post.id);
+      showSuccess('Post hidden from your feed.');
+    } catch (err) {
+      showError(`Could not hide post: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  function handleReportPost(post: Post) {
+    if (!uid) {
+      showError('Sign in to report posts.');
+      return;
+    }
+    setReportPost(post);
   }
 
   function isNavItemActive(item: FeedNavItem): boolean {
@@ -268,7 +440,7 @@ export default function HomeScreen() {
         </div>
       );
     }
-    if (feed.length === 0) {
+    if (visibleFeed.length === 0) {
       const recommend = <SuggestedUsers limit={5} className="mt-4" />;
       if (tab === 'foryou') {
         return (
@@ -317,18 +489,43 @@ export default function HomeScreen() {
     }
     return (
       <div className="space-y-4">
-        {feed.map((post) => (
-          <PostFrame
-            key={post.id}
-            post={post}
-            author={profiles[post.authorId]}
-            eventTitle={post.eventId ? eventTitles[post.eventId] : undefined}
-            liked={uid !== null && post.likeIds.includes(uid)}
-            selected={post.id === selectedPostId}
-            onLike={handleLike}
-            onComment={(target) => toggleComments(target.id)}
-          />
-        ))}
+        {visibleFeed.map((post) => {
+          const brief = post.eventId ? eventDetails[post.eventId] : undefined;
+          const author = profiles[post.authorId];
+          return (
+            <PostFrame
+              key={post.id}
+              post={post}
+              author={author ? { ...author, uid: post.authorId } : undefined}
+              event={
+                brief
+                  ? {
+                      id: brief.id,
+                      title: brief.title,
+                      category: brief.category,
+                      date: brief.date,
+                    }
+                  : null
+              }
+              eventTitle={brief?.title}
+              liked={uid !== null && post.likeIds.includes(uid)}
+              saved={savedPostIds.includes(post.id)}
+              following={followingIds.includes(post.authorId)}
+              isOwn={uid !== null && post.authorId === uid}
+              selected={post.id === selectedPostId}
+              highlighted={post.id === highlightPostId}
+              onLike={handleLike}
+              onComment={(target) => toggleComments(target.id)}
+              onShare={(target) => void handleSharePost(target)}
+              onSave={(target) => void handleSavePost(target)}
+              onFollow={(creatorId) => void handleFollowCreator(creatorId)}
+              onCopyLink={(target) => void handleCopyPostLink(target)}
+              onCopyEventLink={(eventId) => void handleCopyEventLink(eventId)}
+              onReport={handleReportPost}
+              onHide={(target) => void handleHidePost(target)}
+            />
+          );
+        })}
       </div>
     );
   }
@@ -534,6 +731,13 @@ export default function HomeScreen() {
       <Sheet open={sheetPostId !== null} onClose={() => setSheetPostId(null)}>
         {sheetPostId && <CommentsPanel postId={sheetPostId} className="h-[62vh]" />}
       </Sheet>
+
+      <EventReportDialog
+        open={reportPost !== null}
+        onClose={() => setReportPost(null)}
+        targetType="post"
+        targetId={reportPost?.id ?? ''}
+      />
     </div>
   );
 }

@@ -3,9 +3,7 @@ import { Button, Sheet } from './ui';
 import { useAuth } from '../app/AuthProvider';
 import { useToast } from '../app/ToastProvider';
 import { reportService } from '../services';
-import { Report, type ReportReason } from '../models';
-
-type ReportTarget = 'event' | 'user';
+import { Report, type ReportReason, type ReportTargetType } from '../models';
 
 interface ReasonOption {
   label: string;
@@ -28,7 +26,7 @@ export function EventReportDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  targetType: ReportTarget;
+  targetType: ReportTargetType;
   targetId: string;
 }) {
   const { uid } = useAuth();
@@ -41,7 +39,12 @@ export function EventReportDialog({
   }, [open]);
 
   async function submit() {
-    if (!uid || selectedLabel == null || busy) return;
+    if (busy) return;
+    if (!uid) {
+      error('Sign in to submit a report.');
+      return;
+    }
+    if (selectedLabel == null) return;
     const option = REASONS.find((reason) => reason.label === selectedLabel);
     setBusy(true);
     try {

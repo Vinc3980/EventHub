@@ -248,9 +248,11 @@ export type ReportReason =
   | 'other';
 export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed';
 
+export type ReportTargetType = 'event' | 'user' | 'post';
+
 export class Report {
   id: string;
-  targetType: 'event' | 'user';
+  targetType: ReportTargetType;
   targetId: string;
   reporterId: string;
   reason: ReportReason;
@@ -261,7 +263,7 @@ export class Report {
 
   constructor(init: {
     id: string;
-    targetType: 'event' | 'user';
+    targetType: ReportTargetType;
     targetId: string;
     reporterId: string;
     reason: ReportReason;
@@ -281,7 +283,7 @@ export class Report {
   static fromMap(id: string, map: Record<string, unknown>): Report {
     const r = new Report({
       id,
-      targetType: ((map.targetType as string) ?? 'event') as 'event' | 'user',
+      targetType: ((map.targetType as string) ?? 'event') as ReportTargetType,
       targetId: (map.targetId as string) ?? '',
       reporterId: (map.reporterId as string) ?? '',
       reason: ((map.reason as string) ?? 'other') as ReportReason,
