@@ -1,9 +1,11 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Add,
+  ArrowDown2,
   ArrowLeft2,
   ArrowRight2,
+  ArrowUp2,
   Bookmark,
   Calendar1,
   Calendar2,
@@ -18,7 +20,7 @@ import {
   User,
   type Icon,
 } from 'iconsax-react';
-import { EmptyState, ErrorState, Sheet } from '../../components/ui';
+import { EmptyState, ErrorState, Sheet, Spinner } from '../../components/ui';
 import { CommentsPanel } from '../../components/feed/CommentsPanel';
 import { Composer } from '../../components/feed/Composer';
 import { PostFrame, PostFrameSkeleton } from '../../components/feed/PostFrame';
@@ -37,7 +39,16 @@ import { Event, type Post } from '../../models';
 
 type FeedTab = 'foryou' | 'following';
 
+/** How many posts render at once; "Load more" grows the window. */
+const FEED_PAGE = 8;
+
+/** Shared empty arrays keep derived props stable for the memoised PostFrame. */
+const EMPTY_IDS: string[] = [];
+const EMPTY_PROFILES: Record<string, { uid: string; name: string; avatarUrl: string }> = {};
+const EMPTY_EVENTS: Record<string, { id: string; title: string; category: string; date: Date }> = {};
+
 interface AuthorBrief {
+  uid: string;
   name: string;
   avatarUrl: string;
 }
@@ -75,6 +86,9 @@ export default function HomeScreen() {
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [sheetPostId, setSheetPostId] = useState<string | null>(null);
   const [reportPost, setReportPost] = useState<Post | null>(null);
+  // Progressive rendering keeps the media DOM (and video downloads) small.
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [highlightPostId, setHighlightPostId] = useState<string | null>(() =>
     params.get('post'),
   );
@@ -141,7 +155,7 @@ export default function HomeScreen() {
   }, [user]);
 
   const followingIds =
-    useLive<string[]>(() => followService.followingIds(uid ?? ''), [uid]).data ?? [];
+    useLive<string[]>(() => followService.followingIds(uid ?? ''), [uid]).data ?? EMPTY_IDS;
   const followKey = followingIds.join(',');
 
   const { data: posts, loading, error } = useLive<Post[]>(
@@ -158,7 +172,9 @@ export default function HomeScreen() {
         const rows = await db.users.toArray();
         const map: Record<string, AuthorBrief> = {};
         for (const row of rows) {
-          map[String(row.uid ?? '')] = {
+          const rowUid = String(row.uid ?? '');
+          map[rowUid] = {
+            uid: rowUid,
             name: String(row.name ?? ''),
             avatarUrl: String(row.avatarUrl ?? ''),
           };
@@ -166,7 +182,7 @@ export default function HomeScreen() {
         return map;
       },
       [retry],
-    ).data ?? {};
+    ).data ?? EMPTY_PROFILES;
 
   const eventDetails =
     useLive<Record<string, EventBrief>>(
@@ -185,12 +201,12 @@ export default function HomeScreen() {
         return map;
       },
       [retry],
-    ).data ?? {};
+    ).data ?? EMPTY_EVENTS;
 
   const feed = posts ?? [];
-  const savedPostIds = user?.savedPostIds ?? [];
-  const hiddenPostIds = user?.hiddenPostIds ?? [];
-  const blockedUids = user?.blockedUids ?? [];
+  const savedPostIds = user?.savedPostIds ?? EMPTY_IDS;
+  const hiddenPostIds = user?.hiddenPostIds ?? EMPTY_IDS;
+  const blockedUids = user?.blockedUids ?? EMPTY_IDS;
   // Hidden posts and blocked creators never appear in this viewer's feed.
   const visibleFeed =
     hiddenPostIds.length === 0 && blockedUids.length === 0
@@ -201,6 +217,68 @@ export default function HomeScreen() {
         );
   const selectedPost = feed.find((post) => post.id === selectedPostId);
   const selectedCommentCount = selectedPost?.comments.length ?? 0;
+
+  const renderedFeed = visibleFeed.slice(0, visibleCount);
+  const remaining = Math.max(visibleFeed.length - renderedFeed.length, 0);
+  const activeIndex = selectedPostId
+    ? visibleFeed.findIndex((post) => post.id === selectedPostId)
+    : -1;
+  const hasPrevPost = activeIndex > 0;
+  const hasNextPost = visibleFeed.length > 0 && activeIndex < visibleFeed.length - 1;
+
+  /** Scrolls to a post once it is in the DOM (after the window grows). */
+  const scrollToPost = useCallback((postId: string, attempt = 0) => {
+    const element = document.getElementById(`post-${postId}`);
+    if (element) {
+      element.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    if (attempt < 8) {
+      window.setTimeout(() => scrollToPost(postId, attempt + 1), 60);
+    }
+  }, []);
+
+  /**
+   * Sequential feed browsing. Works on the current filtered list (so tab
+   * filters and hidden posts are respected), grows the render window when the
+   * target is not mounted yet, and selects the post so the comments rail
+   * follows along.
+   */
+  const goToPost = useCallback(
+    (index: number) => {
+      const target = visibleFeed[index];
+      if (!target) return;
+      setVisibleCount((count) => Math.max(count, index + 1));
+      manuallyClosed.current = false;
+      setSelectedPostId(target.id);
+      scrollToPost(target.id);
+    },
+    // visibleFeed is derived from the live feed every render; the callback is
+    // only used in event handlers, so the latest list is always in scope.
+    [visibleFeed, scrollToPost],
+  );
+
+  const loadMore = useCallback(() => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    // Everything is already in IndexedDB; the extra frame lets the branded
+    // spinner paint while the window expands.
+    window.setTimeout(() => {
+      setVisibleCount((count) => count + FEED_PAGE);
+      setLoadingMore(false);
+    }, 16);
+  }, [loadingMore]);
+
+  // A new tab starts at the top of its own list.
+  const activeTabRef = useRef(tab);
+  useEffect(() => {
+    if (activeTabRef.current === tab) return;
+    activeTabRef.current = tab;
+    setVisibleCount(FEED_PAGE);
+    setSelectedPostId(null);
+    setSheetPostId(null);
+    manuallyClosed.current = false;
+  }, [tab]);
 
   // Keep the comment panel pointed at a post that is actually on screen — but
   // never reopen a selection the user just closed on purpose.
@@ -262,13 +340,14 @@ export default function HomeScreen() {
     setSelectedPostId(sharedId);
     setCommentsOpen(true);
     setHighlightPostId(sharedId);
-    window.setTimeout(() => {
-      document.getElementById(`post-${sharedId}`)?.scrollIntoView?.({
-        block: 'center',
-        behavior: 'smooth',
-      });
-    }, 120);
-  }, [posts, tab, params]);
+    // The post may sit beyond the initial render window. Indexing the unfiltered
+    // list can only overshoot the window (never undershoot), which is harmless.
+    const index = posts.findIndex((post) => post.id === sharedId);
+    if (index >= 0) {
+      setVisibleCount((count) => Math.max(count, index + 1));
+    }
+    scrollToPost(sharedId);
+  }, [posts, tab, params, scrollToPost]);
 
   // Fade the shared-post emphasis after a few seconds.
   useEffect(() => {
@@ -296,128 +375,160 @@ export default function HomeScreen() {
   const firstName = (user?.name ?? '').trim().split(/\s+/)[0] ?? '';
   const greeting = greetingForHour(new Date().getHours());
 
-  function toggleComments(postId: string) {
-    if (isWide) {
-      // The rail stays mounted and keeps its selected post; the toggle only
-      // changes how much horizontal space it occupies.
-      if (selectedPostId === postId) {
-        const nextOpen = !commentsOpen;
-        setCommentsOpen(nextOpen);
-        pendingCommentFocus.current = nextOpen;
-      } else {
-        setSelectedPostId(postId);
-        setCommentsOpen(true);
-        pendingCommentFocus.current = true;
+  const toggleComments = useCallback(
+    (postId: string) => {
+      if (isWide) {
+        // The rail stays mounted and keeps its selected post; the toggle only
+        // changes how much horizontal space it occupies.
+        if (selectedPostId === postId) {
+          const nextOpen = !commentsOpen;
+          setCommentsOpen(nextOpen);
+          pendingCommentFocus.current = nextOpen;
+        } else {
+          setSelectedPostId(postId);
+          setCommentsOpen(true);
+          pendingCommentFocus.current = true;
+        }
+        manuallyClosed.current = false;
+        return;
+      }
+
+      // Below the wide layout the rail is replaced by an overlay Sheet.
+      const isOpen = selectedPostId === postId && sheetPostId === postId;
+      if (isOpen) {
+        setSelectedPostId(null);
+        setSheetPostId(null);
+        manuallyClosed.current = true;
+        return;
       }
       manuallyClosed.current = false;
-      return;
-    }
+      pendingCommentFocus.current = true;
+      setSelectedPostId(postId);
+      setSheetPostId(postId);
+    },
+    [isWide, selectedPostId, commentsOpen, sheetPostId],
+  );
 
-    // Below the wide layout the rail is replaced by an overlay Sheet.
-    const isOpen = selectedPostId === postId && sheetPostId === postId;
-    if (isOpen) {
-      setSelectedPostId(null);
-      setSheetPostId(null);
-      manuallyClosed.current = true;
-      return;
-    }
-    manuallyClosed.current = false;
-    pendingCommentFocus.current = true;
-    setSelectedPostId(postId);
-    setSheetPostId(postId);
-  }
+  const handleComment = useCallback(
+    (post: Post) => toggleComments(post.id),
+    [toggleComments],
+  );
 
-  function handleLike(post: Post) {
-    if (!uid) {
-      showError('Sign in to like posts.');
-      return;
-    }
-    postService.toggleLike(post.id, uid).catch((err: unknown) => {
-      showError(`Could not update like: ${err instanceof Error ? err.message : String(err)}`);
-    });
-  }
+  const handleLike = useCallback(
+    (post: Post) => {
+      if (!uid) {
+        showError('Sign in to like posts.');
+        return;
+      }
+      postService.toggleLike(post.id, uid).catch((err: unknown) => {
+        showError(`Could not update like: ${err instanceof Error ? err.message : String(err)}`);
+      });
+    },
+    [uid, showError],
+  );
 
-  async function handleSavePost(post: Post) {
-    if (!uid) {
-      showError('Sign in to save posts.');
-      return;
-    }
-    const wasSaved = savedPostIds.includes(post.id);
-    try {
-      await authService.toggleSavePost(uid, post.id);
-      showSuccess(wasSaved ? 'Removed from saved.' : 'Saved to your collection.');
-    } catch (err) {
-      showError(
-        `Could not update saved posts: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }
+  const handleSavePost = useCallback(
+    async (post: Post) => {
+      if (!uid) {
+        showError('Sign in to save posts.');
+        return;
+      }
+      const wasSaved = savedPostIds.includes(post.id);
+      try {
+        await authService.toggleSavePost(uid, post.id);
+        showSuccess(wasSaved ? 'Removed from saved.' : 'Saved to your collection.');
+      } catch (err) {
+        showError(
+          `Could not update saved posts: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    [uid, savedPostIds, showError, showSuccess],
+  );
 
-  async function handleFollowCreator(creatorId: string) {
-    if (!uid) {
-      showError('Sign in to follow creators.');
-      return;
-    }
-    if (creatorId === uid) {
-      showError('You cannot follow yourself.');
-      return;
-    }
-    const wasFollowing = followingIds.includes(creatorId);
-    try {
-      await followService.toggleFollow(uid, creatorId);
-      showSuccess(wasFollowing ? 'Unfollowed.' : 'Following.');
-    } catch (err) {
-      showError(
-        `Could not update follow: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }
+  const handleFollowCreator = useCallback(
+    async (creatorId: string) => {
+      if (!uid) {
+        showError('Sign in to follow creators.');
+        return;
+      }
+      if (creatorId === uid) {
+        showError('You cannot follow yourself.');
+        return;
+      }
+      const wasFollowing = followingIds.includes(creatorId);
+      try {
+        await followService.toggleFollow(uid, creatorId);
+        showSuccess(wasFollowing ? 'Unfollowed.' : 'Following.');
+      } catch (err) {
+        showError(
+          `Could not update follow: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    [uid, followingIds, showError, showSuccess],
+  );
 
-  async function handleSharePost(post: Post) {
-    const authorName = profiles[post.authorId]?.name ?? 'EventHub';
-    const eventTitle = post.eventId ? eventDetails[post.eventId]?.title : undefined;
-    const outcome = await shareLink({
-      title: eventTitle && eventTitle.length > 0 ? eventTitle : `Post by ${authorName}`,
-      text: post.text.trim().slice(0, 140),
-      url: postLink(post.id),
-    });
-    if (outcome === 'shared') showSuccess('Shared.');
-    else if (outcome === 'copied') showSuccess('Link copied to clipboard.');
-    else if (outcome === 'failed') showError('Could not share this post. Try copying the link.');
-  }
+  const handleSharePost = useCallback(
+    async (post: Post) => {
+      const authorName = profiles[post.authorId]?.name ?? 'EventHub';
+      const eventTitle = post.eventId ? eventDetails[post.eventId]?.title : undefined;
+      const outcome = await shareLink({
+        title: eventTitle && eventTitle.length > 0 ? eventTitle : `Post by ${authorName}`,
+        text: post.text.trim().slice(0, 140),
+        url: postLink(post.id),
+      });
+      if (outcome === 'shared') showSuccess('Shared.');
+      else if (outcome === 'copied') showSuccess('Link copied to clipboard.');
+      else if (outcome === 'failed') showError('Could not share this post. Try copying the link.');
+    },
+    [profiles, eventDetails, showError, showSuccess],
+  );
 
-  async function handleCopyPostLink(post: Post) {
-    const ok = await copyText(postLink(post.id));
-    if (ok) showSuccess('Post link copied.');
-    else showError('Could not copy the link.');
-  }
+  const handleCopyPostLink = useCallback(
+    async (post: Post) => {
+      const ok = await copyText(postLink(post.id));
+      if (ok) showSuccess('Post link copied.');
+      else showError('Could not copy the link.');
+    },
+    [showError, showSuccess],
+  );
 
-  async function handleCopyEventLink(eventId: string) {
-    const ok = await copyText(eventLink(eventId));
-    if (ok) showSuccess('Event link copied.');
-    else showError('Could not copy the event link.');
-  }
+  const handleCopyEventLink = useCallback(
+    async (eventId: string) => {
+      const ok = await copyText(eventLink(eventId));
+      if (ok) showSuccess('Event link copied.');
+      else showError('Could not copy the event link.');
+    },
+    [showError, showSuccess],
+  );
 
-  async function handleHidePost(post: Post) {
-    if (!uid) {
-      showError('Sign in to hide posts.');
-      return;
-    }
-    try {
-      await authService.hidePost(uid, post.id);
-      showSuccess('Post hidden from your feed.');
-    } catch (err) {
-      showError(`Could not hide post: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  }
+  const handleHidePost = useCallback(
+    async (post: Post) => {
+      if (!uid) {
+        showError('Sign in to hide posts.');
+        return;
+      }
+      try {
+        await authService.hidePost(uid, post.id);
+        showSuccess('Post hidden from your feed.');
+      } catch (err) {
+        showError(`Could not hide post: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [uid, showError, showSuccess],
+  );
 
-  function handleReportPost(post: Post) {
-    if (!uid) {
-      showError('Sign in to report posts.');
-      return;
-    }
-    setReportPost(post);
-  }
+  const handleReportPost = useCallback(
+    (post: Post) => {
+      if (!uid) {
+        showError('Sign in to report posts.');
+        return;
+      }
+      setReportPost(post);
+    },
+    [uid, showError],
+  );
 
   function isNavItemActive(item: FeedNavItem): boolean {
     return item.tab ? tab === item.tab : !!item.to && pathname.startsWith(item.to);
@@ -488,25 +599,16 @@ export default function HomeScreen() {
       );
     }
     return (
-      <div className="space-y-4">
-        {visibleFeed.map((post) => {
+      <div key={tab} className="motion-tab-swap space-y-4">
+        {renderedFeed.map((post) => {
           const brief = post.eventId ? eventDetails[post.eventId] : undefined;
           const author = profiles[post.authorId];
           return (
             <PostFrame
               key={post.id}
               post={post}
-              author={author ? { ...author, uid: post.authorId } : undefined}
-              event={
-                brief
-                  ? {
-                      id: brief.id,
-                      title: brief.title,
-                      category: brief.category,
-                      date: brief.date,
-                    }
-                  : null
-              }
+              author={author}
+              event={brief ?? null}
               eventTitle={brief?.title}
               liked={uid !== null && post.likeIds.includes(uid)}
               saved={savedPostIds.includes(post.id)}
@@ -515,17 +617,49 @@ export default function HomeScreen() {
               selected={post.id === selectedPostId}
               highlighted={post.id === highlightPostId}
               onLike={handleLike}
-              onComment={(target) => toggleComments(target.id)}
-              onShare={(target) => void handleSharePost(target)}
-              onSave={(target) => void handleSavePost(target)}
-              onFollow={(creatorId) => void handleFollowCreator(creatorId)}
-              onCopyLink={(target) => void handleCopyPostLink(target)}
-              onCopyEventLink={(eventId) => void handleCopyEventLink(eventId)}
+              onComment={handleComment}
+              onShare={handleSharePost}
+              onSave={handleSavePost}
+              onFollow={handleFollowCreator}
+              onCopyLink={handleCopyPostLink}
+              onCopyEventLink={handleCopyEventLink}
               onReport={handleReportPost}
-              onHide={(target) => void handleHidePost(target)}
+              onHide={handleHidePost}
             />
           );
         })}
+
+        {remaining > 0 && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              aria-label="Load more posts"
+              className="inline-flex h-10 items-center gap-2 rounded-pill border border-feedborder bg-feedraised/60 px-4 text-caption font-bold text-feedtext transition-colors duration-200 hover:border-brandviolet/60 hover:text-brandviolet disabled:cursor-progress disabled:opacity-70"
+            >
+              {loadingMore ? (
+                <>
+                  <Spinner size={16} className="text-brandviolet" />
+                  Loading more…
+                </>
+              ) : (
+                <>
+                  Load more posts
+                  <span className="rounded-pill bg-primary/20 px-1.5 text-[11px] font-bold text-brandviolet">
+                    +{remaining}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {remaining === 0 && visibleFeed.length > FEED_PAGE && (
+          <p className="pb-1 text-center text-caption text-feedmuted">
+            You have reached the end of this feed.
+          </p>
+        )}
       </div>
     );
   }
@@ -618,6 +752,44 @@ export default function HomeScreen() {
 
               <Composer autoOpen={composeOnMount} />
               {renderFeed()}
+
+              {/* Discreet post-to-post navigation: sticks to the bottom of the
+                  feed column while scrolling, so it never covers the creator
+                  row or the media action rail. */}
+              {visibleFeed.length > 0 && (
+                <div className="pointer-events-none sticky bottom-[84px] z-20 flex justify-end tablet:bottom-4">
+                  <div
+                    role="group"
+                    aria-label="Post navigation"
+                    className="pointer-events-auto flex items-center gap-0.5 rounded-pill border border-feedborder bg-feedcanvas/95 px-1 py-1 shadow-dark backdrop-blur"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Previous post"
+                      disabled={!hasPrevPost}
+                      onClick={() => goToPost(activeIndex - 1)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-feedmuted transition-colors duration-200 hover:bg-white/10 hover:text-feedtext disabled:pointer-events-none disabled:opacity-35"
+                    >
+                      <ArrowUp2 size={16} />
+                    </button>
+                    <span
+                      aria-live="polite"
+                      className="min-w-[3.5rem] text-center text-[11px] font-bold tabular-nums text-feedmuted"
+                    >
+                      {activeIndex >= 0 ? activeIndex + 1 : '–'} / {visibleFeed.length}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next post"
+                      disabled={!hasNextPost}
+                      onClick={() => goToPost(activeIndex + 1)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full text-feedmuted transition-colors duration-200 hover:bg-white/10 hover:text-feedtext disabled:pointer-events-none disabled:opacity-35"
+                    >
+                      <ArrowDown2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Collapsible comments rail. Kept mounted so an unsent draft and

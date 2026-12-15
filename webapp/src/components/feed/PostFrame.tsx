@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import {
   Bookmark,
@@ -15,10 +15,9 @@ import {
   UserTick,
 } from 'iconsax-react';
 import { Avatar, Skeleton } from '../ui';
-import { AppVideoPlayer } from '../media/AppVideoPlayer';
+import { PostMedia } from './PostMedia';
 import { Post } from '../../models';
 import { formatCount, formatDateCard, relativeStamp } from '../../lib/format';
-import { seedVideoPoster } from '../../lib/videoPoster';
 
 export interface PostAuthor {
   /** Present for real profiles; used for the follow action and profile link. */
@@ -65,8 +64,10 @@ export interface PostFrameProps {
 /**
  * One vertical post frame in the Home feed: creator header → media with a
  * vertical action rail → caption. Every control maps to a real backend action.
+ * Memoised because the feed re-renders on selection/comment state changes that
+ * do not affect most posts.
  */
-export function PostFrame({
+export const PostFrame = memo(function PostFrame({
   post,
   author,
   event = null,
@@ -89,7 +90,6 @@ export function PostFrame({
 }: PostFrameProps) {
   const name = (author?.name ?? '').trim() || 'Unknown';
   const commentCount = post.comments.length;
-  const poster = post.isVideo ? seedVideoPoster(post.mediaUrl) : undefined;
   const creatorId = author?.uid ?? post.authorId;
   const canFollow = Boolean(onFollow) && !isOwn && creatorId.length > 0;
   const title = event?.title ?? eventTitle ?? '';
@@ -179,7 +179,7 @@ export function PostFrame({
           <div
             role="menu"
             aria-label="Post actions"
-            className={`absolute right-11 z-20 w-52 overflow-hidden rounded-md border border-feedborder bg-feedsurface py-1 shadow-dark ${
+            className={`animate-scalein absolute right-11 z-20 w-52 origin-top-right overflow-hidden rounded-md border border-feedborder bg-feedsurface py-1 shadow-dark ${
               post.mediaUrl.length > 0 ? 'top-0' : 'bottom-10'
             }`}
           >
@@ -259,10 +259,21 @@ export function PostFrame({
     <article
       id={`post-${post.id}`}
       data-post-id={post.id}
-      className={`overflow-hidden rounded-lg border bg-feedsurface shadow-dark transition-shadow duration-300 ${
-        highlighted ? 'border-brandviolet ring-2 ring-brandviolet/60' : 'border-feedborder'
+      data-selected={selected || undefined}
+      className={`motion-feed-item relative overflow-hidden rounded-lg border bg-feedsurface shadow-dark transition-[border-color,box-shadow] duration-200 ${
+        highlighted
+          ? 'border-brandviolet ring-2 ring-brandviolet/60'
+          : selected
+            ? 'border-brandviolet/55'
+            : 'border-feedborder'
       }`}
     >
+      {selected && !highlighted && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-3 left-0 z-10 w-[3px] rounded-pill bg-brandviolet"
+        />
+      )}
       <div className="flex items-center gap-3 px-4 pt-4">
         {inRouter ? (
           <Link to={`/u/${creatorId}`} className="shrink-0" aria-label={`View ${name}'s profile`}>
@@ -291,7 +302,7 @@ export function PostFrame({
                 aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
                 aria-pressed={following}
                 onClick={() => onFollow?.(creatorId)}
-                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-pill border px-2 text-[11px] font-bold transition-colors duration-200 ${
+                className={`inline-flex h-7 min-w-[76px] shrink-0 items-center justify-center gap-1 rounded-pill border px-2 text-[11px] font-bold transition-colors duration-200 ${
                   following
                     ? 'border-feedborder bg-transparent text-feedmuted hover:border-brandviolet/60 hover:text-brandviolet'
                     : 'border-transparent bg-primary text-white hover:bg-primary/90'
@@ -336,23 +347,7 @@ export function PostFrame({
       {post.mediaUrl.length > 0 ? (
         <div className="mt-3 flex items-stretch gap-1 bg-feedstage">
           <div className="flex min-w-0 flex-1 items-center justify-center">
-            {post.isVideo ? (
-              <AppVideoPlayer
-                src={post.mediaUrl}
-                poster={poster}
-                className="max-h-[78vh] w-full"
-                autoPlayMuted
-                fit="contain"
-                loop
-              />
-            ) : (
-              <img
-                className="block h-auto max-h-[78vh] w-full object-contain"
-                src={post.mediaUrl}
-                alt={mediaAlt}
-                loading="lazy"
-              />
-            )}
+            <PostMedia post={post} alt={mediaAlt} />
           </div>
           <div
             role="group"
@@ -377,7 +372,7 @@ export function PostFrame({
       )}
     </article>
   );
-}
+});
 
 function RailAction({
   label,
@@ -406,7 +401,7 @@ function RailAction({
       onClick={onClick}
       className={`flex w-11 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 transition-colors duration-200 active:scale-95 ${
         active
-          ? 'text-brandviolet'
+          ? 'eh-action-active text-brandviolet'
           : 'text-feedmuted hover:bg-white/10 hover:text-feedtext'
       }`}
     >

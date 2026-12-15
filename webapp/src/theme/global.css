@@ -220,6 +220,32 @@ select {
   transform: translateY(0) scale(0.985);
 }
 
+/* Feed post entrance, tab swap and action feedback (220ms max). */
+.motion-feed-item {
+  animation: feeditem var(--motion-medium) var(--motion-ease) both;
+}
+@keyframes feeditem {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.motion-tab-swap {
+  animation: tabswap var(--motion-medium) var(--motion-ease) both;
+}
+@keyframes tabswap {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.eh-action-active > span:first-child {
+  animation: eh-action-pop var(--motion-slow) var(--motion-ease);
+}
+@keyframes eh-action-pop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
 /* ---------------------------------------------------------------------------
    Reduced motion — disable all non-essential motion
    --------------------------------------------------------------------------- */

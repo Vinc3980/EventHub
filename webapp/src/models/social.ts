@@ -129,7 +129,14 @@ export class Post {
   authorId: string;
   eventId?: string;
   text: string;
+  /** Primary media URL (first gallery item) — kept for older callers. */
   mediaUrl: string;
+  /**
+   * All images attached to the post. A single-image post has one entry; the
+   * composer currently writes one attachment, but gallery posts render as a
+   * swipeable stage with a counter and lightbox.
+   */
+  mediaUrls: string[];
   isVideo: boolean;
   timestamp: Date;
   likeIds: string[];
@@ -141,7 +148,15 @@ export class Post {
     this.authorId = init.authorId;
     this.eventId = init.eventId;
     this.text = init.text;
-    this.mediaUrl = init.mediaUrl ?? '';
+    this.mediaUrls = init.mediaUrls
+      ? init.mediaUrls.filter((url) => url.length > 0)
+      : init.mediaUrl && init.mediaUrl.length > 0
+        ? [init.mediaUrl]
+        : [];
+    // `mediaUrl` always mirrors the first gallery item so callers that only
+    // read the primary URL (cards, search, legacy rows) keep working.
+    this.mediaUrl =
+      init.mediaUrl && init.mediaUrl.length > 0 ? init.mediaUrl : (this.mediaUrls[0] ?? '');
     this.isVideo = init.isVideo ?? false;
     this.timestamp = init.timestamp ?? new Date();
     this.likeIds = init.likeIds ?? [];
@@ -153,12 +168,16 @@ export class Post {
 
   static fromMap(id: string, map: Record<string, unknown>): Post {
     const comments = Array.isArray(map.comments) ? (map.comments as PostComment[]) : [];
+    const storedMedia = Array.isArray(map.mediaUrls)
+      ? (map.mediaUrls as string[]).filter((url) => typeof url === 'string' && url.length > 0)
+      : undefined;
     return new Post({
       id,
       authorId: (map.authorId as string) ?? '',
       eventId: (map.eventId as string) ?? undefined,
       text: (map.text as string) ?? '',
       mediaUrl: (map.mediaUrl as string) ?? '',
+      mediaUrls: storedMedia,
       isVideo: map.isVideo === true,
       timestamp: parseDate(map.timestamp) ?? new Date(0),
       likeIds: (map.likeIds as string[]) ?? [],
@@ -176,6 +195,7 @@ export class Post {
       eventId: this.eventId ?? null,
       text: this.text,
       mediaUrl: this.mediaUrl,
+      mediaUrls: this.mediaUrls,
       isVideo: this.isVideo,
       timestamp: this.timestamp.toISOString(),
       likeIds: this.likeIds,
