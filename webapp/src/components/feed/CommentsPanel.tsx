@@ -101,9 +101,9 @@ export function CommentsPanel({
   return (
     <section className={`flex min-h-0 flex-col ${className}`} aria-label="Comments">
       <header className={`flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3 ${border}`}>
-        <h3 className={`min-w-0 truncate text-subtitle ${heading}`}>
+        <h2 className={`min-w-0 truncate text-subtitle ${heading}`}>
           Comments <span className={`font-medium ${muted}`}>({comments.length})</span>
-        </h3>
+        </h2>
         {onClose && (
           <button
             type="button"

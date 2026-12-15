@@ -63,21 +63,21 @@ describe('feed action rail — engagement', () => {
     await putRailPost();
     const article = await renderHome();
 
-    await userEvent.click(within(article).getByRole('button', { name: 'Like post' }));
+    await userEvent.click(within(article).getByRole('button', { name: /^Like post/ }));
     await waitFor(async () => {
       const row = await db.posts.get(POST_ID);
       expect(row?.likeIds).toContain('att-1');
     });
     expect(
-      within(article).getByRole('button', { name: 'Unlike post' }),
+      within(article).getByRole('button', { name: /^Unlike post/ }),
     ).toHaveAttribute('aria-pressed', 'true');
 
-    await userEvent.click(within(article).getByRole('button', { name: 'Unlike post' }));
+    await userEvent.click(within(article).getByRole('button', { name: /^Unlike post/ }));
     await waitFor(async () => {
       const row = await db.posts.get(POST_ID);
       expect(row?.likeIds ?? []).not.toContain('att-1');
     });
-    expect(within(article).getByRole('button', { name: 'Like post' })).toHaveAttribute(
+    expect(within(article).getByRole('button', { name: /^Like post/ })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
@@ -194,7 +194,7 @@ describe('feed action rail — engagement', () => {
     await waitFor(() => expect(article.className).toContain('ring-brandviolet'));
     await waitFor(() =>
       expect(
-        within(article).getByRole('button', { name: 'View comments' }),
+        within(article).getByRole('button', { name: /^View comments/ }),
       ).toHaveAttribute('aria-pressed', 'true'),
     );
     expect(await screen.findByRole('heading', { name: /^Comments/ })).toBeInTheDocument();

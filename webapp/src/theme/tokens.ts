@@ -64,6 +64,11 @@ export const COLORS = {
   primaryStrong: '#5B21B6',
   /** Soft violet for subtle brand accents (icons/illustrations), not body text */
   brandViolet: '#8B5CF6',
+  /**
+   * Light violet for accent *text* on the dark feed. `brandViolet` only reaches
+   * 3.5:1 on a `primary/20` chip over the feed surface; this clears 4.5:1.
+   */
+  brandVioletSoft: '#C4B5FD',
 
   /** Neon Pink — narrow reserved use only (see RESERVED_ACCENT_USES) */
   accent: '#E84A8A',
@@ -248,6 +253,7 @@ export const tailwindColors: Record<string, string> = {
   primary: COLORS.primary,
   primarystrong: COLORS.primaryStrong,
   brandviolet: COLORS.brandViolet,
+  brandvioletsoft: COLORS.brandVioletSoft,
   'primary-6': tints.primary6,
   'primary-8': tints.primary8,
   'primary-10': tints.primary10,

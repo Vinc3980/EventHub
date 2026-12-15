@@ -125,6 +125,9 @@ export const PostFrame = memo(function PostFrame({
     <>
       <RailAction
         label={liked ? 'Unlike post' : 'Like post'}
+        countLabel={`${formatCount(post.likeIds.length)} ${
+          post.likeIds.length === 1 ? 'like' : 'likes'
+        }`}
         active={liked}
         pressed={liked}
         count={formatCount(post.likeIds.length)}
@@ -134,6 +137,7 @@ export const PostFrame = memo(function PostFrame({
       </RailAction>
       <RailAction
         label="View comments"
+        countLabel={`${formatCount(commentCount)} ${commentCount === 1 ? 'comment' : 'comments'}`}
         active={selected}
         pressed={selected}
         count={formatCount(commentCount)}
@@ -299,7 +303,7 @@ export const PostFrame = memo(function PostFrame({
             {canFollow && (
               <button
                 type="button"
-                aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
+                aria-label={following ? `Following ${name}` : `Follow ${name}`}
                 aria-pressed={following}
                 onClick={() => onFollow?.(creatorId)}
                 className={`inline-flex h-7 min-w-[76px] shrink-0 items-center justify-center gap-1 rounded-pill border px-2 text-[11px] font-bold transition-colors duration-200 ${
@@ -318,12 +322,12 @@ export const PostFrame = memo(function PostFrame({
               (inRouter ? (
                 <Link
                   to={`/event/${post.eventId}`}
-                  className="max-w-[190px] shrink-0 truncate rounded-pill bg-primary/20 px-2 py-0.5 text-caption font-semibold text-brandviolet transition-colors duration-200 hover:bg-primary/30"
+                  className="max-w-[190px] shrink-0 truncate rounded-pill bg-primary/20 px-2 py-0.5 text-caption font-semibold text-brandvioletsoft transition-colors duration-200 hover:bg-primary/30"
                 >
                   {title.trim().length > 0 ? title : 'View event'}
                 </Link>
               ) : (
-                <span className="max-w-[190px] shrink-0 truncate rounded-pill bg-primary/20 px-2 py-0.5 text-caption font-semibold text-brandviolet">
+                <span className="max-w-[190px] shrink-0 truncate rounded-pill bg-primary/20 px-2 py-0.5 text-caption font-semibold text-brandvioletsoft">
                   {title.trim().length > 0 ? title : 'Event'}
                 </span>
               ))}
@@ -379,6 +383,7 @@ function RailAction({
   active = false,
   pressed,
   count,
+  countLabel,
   onClick,
   ariaExpanded,
   children,
@@ -388,6 +393,8 @@ function RailAction({
   /** Set for toggle actions only; omitted for plain actions like Share. */
   pressed?: boolean;
   count?: string;
+  /** Spoken form of the visible count, e.g. "3 comments". */
+  countLabel?: string;
   onClick: () => void;
   ariaExpanded?: boolean;
   children: ReactNode;
@@ -395,7 +402,7 @@ function RailAction({
   return (
     <button
       type="button"
-      aria-label={label}
+      aria-label={countLabel ? `${label}, ${countLabel}` : label}
       aria-pressed={pressed}
       aria-expanded={ariaExpanded}
       onClick={onClick}

@@ -211,6 +211,29 @@ export function AppVideoPlayer({
     event.currentTarget.releasePointerCapture?.(event.pointerId);
   }
 
+  /** Keyboard seeking on the focused progress track (5s steps, Home/End). */
+  function onTrackKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration)) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      event.stopPropagation();
+      nudge(event.key === 'ArrowLeft' ? -5 : 5);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      event.stopPropagation();
+      video.currentTime = 0;
+      setCurrent(0);
+      scheduleHide();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      event.stopPropagation();
+      video.currentTime = video.duration;
+      setCurrent(video.duration);
+      scheduleHide();
+    }
+  }
+
   function toggleMute(): void {
     const video = videoRef.current;
     if (!video) return;
@@ -420,10 +443,12 @@ export function AppVideoPlayer({
               role="slider"
               tabIndex={0}
               aria-label="Seek"
+              aria-orientation="horizontal"
               aria-valuemin={0}
               aria-valuemax={Math.max(1, Math.round(duration))}
               aria-valuenow={Math.round(current)}
               aria-valuetext={`${clockTime(current)} of ${clockTime(duration)}`}
+              onKeyDown={onTrackKeyDown}
               onPointerDown={onTrackPointerDown}
               onPointerMove={onTrackPointerMove}
               onPointerUp={onTrackPointerUp}

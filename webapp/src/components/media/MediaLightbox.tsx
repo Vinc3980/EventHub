@@ -7,6 +7,7 @@ import {
   SearchZoomIn,
   SearchZoomOut,
 } from 'iconsax-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export interface MediaLightboxProps {
   images: string[];
@@ -31,16 +32,15 @@ export function MediaLightbox({
   const total = images.length;
   const safeIndex = total === 0 ? 0 : Math.min(Math.max(index, 0), total - 1);
   const src = images[safeIndex] ?? '';
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [zoomed, setZoomed] = useState(false);
+
+  useFocusTrap(dialogRef, { initialFocusRef: closeRef });
 
   useEffect(() => {
     setZoomed(false);
   }, [safeIndex]);
-
-  useEffect(() => {
-    closeRef.current?.focus();
-  }, []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -66,6 +66,7 @@ export function MediaLightbox({
 
   return createPortal(
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Image viewer"

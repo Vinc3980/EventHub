@@ -37,6 +37,16 @@ body {
   border-radius: 4px;
 }
 
+/*
+ * On the near-black feed canvas the brand primary only reaches ~3:1 against
+ * the surface; the lighter violet keeps focus rings clearly visible.
+ */
+.bg-feedcanvas :focus-visible,
+.bg-feedsurface :focus-visible,
+.bg-feedstage :focus-visible {
+  outline-color: var(--eh-brand-violet);
+}
+
 /* Responsive gutter for the shared page container */
 :root {
   --eh-gutter: 16px;
@@ -50,6 +60,22 @@ body {
 @media (min-width: 1280px) {
   :root {
     --eh-gutter: 32px;
+  }
+}
+
+/*
+ * Large displays: let the app use the screen instead of sitting as a 1440px
+ * column in the middle of a 2560px monitor. The feed grid keeps readable
+ * column widths because the centre track is `minmax(0, 1fr)`.
+ */
+@media (min-width: 1536px) {
+  :root {
+    --eh-page-max: 1840px;
+  }
+}
+@media (min-width: 1920px) {
+  :root {
+    --eh-page-max: 2000px;
   }
 }
 

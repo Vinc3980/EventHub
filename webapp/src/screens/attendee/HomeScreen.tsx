@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Add,
@@ -230,7 +230,11 @@ export default function HomeScreen() {
   const scrollToPost = useCallback((postId: string, attempt = 0) => {
     const element = document.getElementById(`post-${postId}`);
     if (element) {
-      element.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      element.scrollIntoView?.({
+        block: 'center',
+        behavior: reduced ? 'auto' : 'smooth',
+      });
       return;
     }
     if (attempt < 8) {
@@ -534,6 +538,31 @@ export default function HomeScreen() {
     return item.tab ? tab === item.tab : !!item.to && pathname.startsWith(item.to);
   }
 
+  /** Arrow-key support for the For You / Following tablist (WAI-ARIA tabs). */
+  function onFeedTabKeyDown(event: ReactKeyboardEvent<HTMLDivElement>): void {
+    if (
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'ArrowRight' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const next: FeedTab =
+      event.key === 'Home'
+        ? 'foryou'
+        : event.key === 'End'
+          ? 'following'
+          : tab === 'foryou'
+            ? 'following'
+            : 'foryou';
+    setTab(next);
+    event.currentTarget
+      .querySelector<HTMLButtonElement>(`[data-feed-tab="${next}"]`)
+      ?.focus();
+  }
+
   function renderFeed() {
     if (error) {
       return (
@@ -635,7 +664,6 @@ export default function HomeScreen() {
               type="button"
               onClick={loadMore}
               disabled={loadingMore}
-              aria-label="Load more posts"
               className="inline-flex h-10 items-center gap-2 rounded-pill border border-feedborder bg-feedraised/60 px-4 text-caption font-bold text-feedtext transition-colors duration-200 hover:border-brandviolet/60 hover:text-brandviolet disabled:cursor-progress disabled:opacity-70"
             >
               {loadingMore ? (
@@ -646,7 +674,7 @@ export default function HomeScreen() {
               ) : (
                 <>
                   Load more posts
-                  <span className="rounded-pill bg-primary/20 px-1.5 text-[11px] font-bold text-brandviolet">
+                  <span className="rounded-pill bg-primary/20 px-1.5 text-[11px] font-bold text-brandvioletsoft">
                     +{remaining}
                   </span>
                 </>
@@ -702,8 +730,10 @@ export default function HomeScreen() {
 
         {/* Left nav · centre media feed + collapsible comments rail */}
         <div className="relative grid grid-cols-1 gap-3 tablet:grid-cols-[68px_minmax(0,1fr)] tablet:gap-4 desktop:grid-cols-[200px_minmax(0,1fr)] desktop:gap-5 wide:grid-cols-[220px_minmax(0,1fr)]">
-          {/* Compact vertical navigation (horizontal scroller on phones) */}
-          <aside aria-label="Feed navigation" className="tablet:sticky tablet:top-4 tablet:self-start">
+          {/* Compact vertical navigation (horizontal scroller on phones).
+              Phones get navigation from the bottom tabs and Menu drawer, so the
+              in-feed rail stays out of the way of the media. */}
+          <aside aria-label="Feed navigation" className="hidden tablet:sticky tablet:top-4 tablet:block tablet:self-start">
             <nav className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-1 tablet:mx-0 tablet:flex-col tablet:gap-1 tablet:overflow-visible tablet:px-0 tablet:pb-0">
               {navItems.map((item) => (
                 <FeedNavItem key={item.id} item={item} active={isNavItemActive(item)} onTab={setTab} />
@@ -718,6 +748,7 @@ export default function HomeScreen() {
               <div
                 role="tablist"
                 aria-label="Feed"
+                onKeyDown={onFeedTabKeyDown}
                 className="relative grid grid-cols-2 rounded-md border border-feedborder bg-feedraised/60 p-1"
               >
                 <span
@@ -738,7 +769,9 @@ export default function HomeScreen() {
                       key={option.value}
                       type="button"
                       role="tab"
+                      data-feed-tab={option.value}
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       onClick={() => setTab(option.value)}
                       className={`relative z-10 h-10 rounded-[10px] text-body font-bold transition-colors duration-200 ${
                         active ? 'text-white' : 'text-feedmuted hover:text-feedtext'
@@ -801,11 +834,11 @@ export default function HomeScreen() {
               aria-hidden={!commentsOpen}
               className={`hidden shrink-0 overflow-clip transition-[width,opacity,padding] duration-300 ease-out wide:block ${
                 commentsOpen
-                  ? 'w-[360px] pl-5 opacity-100'
+                  ? 'w-[320px] pl-4 opacity-100 ultrawide:w-[360px] ultrawide:pl-5'
                   : 'pointer-events-none w-0 pl-0 opacity-0'
               }`}
             >
-              <div className="sticky top-4 w-[340px]">
+              <div className="sticky top-4 w-[304px] ultrawide:w-[340px]">
                 {selectedPostId ? (
                   <div className="h-[calc(100vh-140px)] overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark">
                     <CommentsPanel
@@ -899,9 +932,23 @@ export default function HomeScreen() {
         </div>
       </div>
 
-      {/* Overlay comments for tablet / phone and narrow desktops */}
-      <Sheet open={sheetPostId !== null} onClose={() => setSheetPostId(null)}>
-        {sheetPostId && <CommentsPanel postId={sheetPostId} className="h-[62vh]" />}
+      {/* Overlay comments for tablet / phone and narrow desktops. The panel
+          supplies its own title bar (with the live count), so the sheet runs
+          chromeless and the close control stays inside the panel header. */}
+      <Sheet
+        open={sheetPostId !== null}
+        onClose={() => setSheetPostId(null)}
+        ariaLabel="Comments"
+        chromeless
+      >
+        {sheetPostId && (
+          <CommentsPanel
+            postId={sheetPostId}
+            className="h-[62vh]"
+            closeLabel="Close comments"
+            onClose={() => setSheetPostId(null)}
+          />
+        )}
       </Sheet>
 
       <EventReportDialog
@@ -949,6 +996,7 @@ function FeedNavItem({
     return (
       <button
         type="button"
+        aria-label={item.label}
         aria-pressed={active}
         onClick={() => onTab(item.tab as FeedTab)}
         className={className}
@@ -961,6 +1009,7 @@ function FeedNavItem({
   return (
     <Link
       to={item.to ?? '/home'}
+      aria-label={item.label}
       aria-current={active ? 'page' : undefined}
       className={className}
     >

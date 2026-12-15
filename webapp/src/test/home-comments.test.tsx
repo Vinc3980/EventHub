@@ -32,7 +32,7 @@ describe('home comment icon toggle', () => {
   it('closes the comments panel on a second click and keeps it closed (desktop)', async () => {
     await renderHome();
 
-    let buttons = await screen.findAllByRole('button', { name: 'View comments' }, {
+    let buttons = await screen.findAllByRole('button', { name: /^View comments/ }, {
       timeout: 10_000,
     });
     expect(buttons.length).toBeGreaterThan(1);
@@ -60,7 +60,7 @@ describe('home comment icon toggle', () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(screen.queryByRole('heading', HEADING)).not.toBeInTheDocument();
     expect(screen.getByText('Select a post to read its comments.')).toBeInTheDocument();
-    buttons = screen.getAllByRole('button', { name: 'View comments' });
+    buttons = screen.getAllByRole('button', { name: /^View comments/ });
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
   }, 30_000);
 
@@ -68,7 +68,7 @@ describe('home comment icon toggle', () => {
     resizeTo(390);
     await renderHome();
 
-    const buttons = await screen.findAllByRole('button', { name: 'View comments' }, {
+    const buttons = await screen.findAllByRole('button', { name: /^View comments/ }, {
       timeout: 10_000,
     });
     expect(buttons.length).toBeGreaterThan(0);

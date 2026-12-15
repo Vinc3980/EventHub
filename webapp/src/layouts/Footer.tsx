@@ -58,7 +58,7 @@ function FooterColumn({
           <li key={entry.id}>
             <Link
               to={href}
-              className="min-w-0 truncate text-body text-white/72 transition-colors duration-200 hover:text-white"
+              className="inline-block max-w-full truncate py-1 text-body text-white/72 transition-colors duration-200 hover:text-white"
             >
               {entry.label}
             </Link>

@@ -85,7 +85,7 @@ describe('feed polish — progressive rendering', () => {
     const firstPage = Math.min(FEED_PAGE, total);
     expect(articleCount()).toBe(firstPage);
 
-    const loadMore = screen.getByRole('button', { name: 'Load more posts' });
+    const loadMore = screen.getByRole('button', { name: /^Load more posts/ });
     expect(loadMore).toHaveTextContent(`+${total - firstPage}`);
 
     await userEvent.click(loadMore);
@@ -93,7 +93,7 @@ describe('feed polish — progressive rendering', () => {
 
     // Keep growing until every post is in the DOM; the button retires itself.
     for (let guard = 0; guard < 10; guard += 1) {
-      const button = screen.queryByRole('button', { name: 'Load more posts' });
+      const button = screen.queryByRole('button', { name: /^Load more posts/ });
       if (!button) break;
       await userEvent.click(button);
       await waitFor(() => expect(articleCount()).toBeGreaterThan(firstPage));
@@ -101,7 +101,7 @@ describe('feed polish — progressive rendering', () => {
 
     expect(articleCount()).toBe(total);
     expect(
-      screen.queryByRole('button', { name: 'Load more posts' }),
+      screen.queryByRole('button', { name: /^Load more posts/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText('You have reached the end of this feed.'),
@@ -137,7 +137,7 @@ describe('feed polish — previous / next post', () => {
     const secondArticle = document.querySelector('[data-selected="true"]');
     expect(secondArticle).not.toBeNull();
     expect(
-      within(secondArticle as HTMLElement).getByRole('button', { name: 'View comments' }),
+      within(secondArticle as HTMLElement).getByRole('button', { name: /^View comments/ }),
     ).toHaveAttribute('aria-pressed', 'true');
 
     // A deep step past the initial window must mount the target post.
@@ -407,7 +407,7 @@ describe('feed polish — deep links', () => {
     expect(article).toHaveAttribute('data-selected', 'true');
     await waitFor(() => expect(article.className).toContain('ring-brandviolet'));
     expect(
-      within(article).getByRole('button', { name: 'View comments' }),
+      within(article).getByRole('button', { name: /^View comments/ }),
     ).toHaveAttribute('aria-pressed', 'true');
 
     await waitFor(() =>

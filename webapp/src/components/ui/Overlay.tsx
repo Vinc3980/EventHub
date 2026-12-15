@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseSquare, Warning2 } from 'iconsax-react';
 import { Button } from './Button';
 import { IconButton } from './Button';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 /**
  * Modal sheet — the web equivalent of the mobile bottom sheet / dialog.
@@ -13,21 +14,30 @@ export function Sheet({
   open,
   onClose,
   title,
+  ariaLabel,
   children,
   footer,
   variant = 'bottom',
   wide,
   labelledBy,
+  chromeless = false,
 }: {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** Accessible name when the sheet has no visible title (e.g. comments). */
+  ariaLabel?: string;
   children: ReactNode;
   footer?: ReactNode;
   variant?: 'bottom' | 'center';
   wide?: boolean;
   labelledBy?: string;
+  /** Skip the sheet header when the content supplies its own title bar. */
+  chromeless?: boolean;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(panelRef, { active: open });
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -45,7 +55,13 @@ export function Sheet({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center tablet:items-center" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center tablet:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? labelledBy : undefined}
+      aria-label={title ? undefined : (ariaLabel ?? 'Dialog')}
+    >
       <button
         type="button"
         aria-label="Close"
@@ -54,21 +70,30 @@ export function Sheet({
         tabIndex={-1}
       />
       <div
+        ref={panelRef}
         className={`relative flex max-h-[88vh] w-full flex-col bg-surface shadow-dark ${
           variant === 'bottom'
             ? 'animate-sheetup rounded-t-lg tablet:rounded-base tablet:animate-scalein'
             : 'animate-scalein mx-4 rounded-base'
         } ${wide ? 'tablet:max-w-[720px]' : 'tablet:max-w-[560px]'}`}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <h2 id={labelledBy} className="min-w-0 truncate text-title text-textprimary">
-            {title}
-          </h2>
-          <IconButton label="Close" onClick={onClose}>
-            <CloseSquare size={22} />
-          </IconButton>
+        {!chromeless && (
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+            {title ? (
+              <h2 id={labelledBy} className="min-w-0 truncate text-title text-textprimary">
+                {title}
+              </h2>
+            ) : (
+              <span aria-hidden="true" />
+            )}
+            <IconButton label="Close" onClick={onClose} className="ml-auto">
+              <CloseSquare size={22} />
+            </IconButton>
+          </div>
+        )}
+        <div className={`min-h-0 flex-1 overflow-y-auto ${chromeless ? '' : 'px-5 py-4'}`}>
+          {children}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && (
           <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">{footer}</div>
         )}
