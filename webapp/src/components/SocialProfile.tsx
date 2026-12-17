@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, TickCircle } from 'iconsax-react';
 import { useAuth } from '../app/AuthProvider';
+import { useToast } from '../app/ToastProvider';
 import { followService } from '../services/followService';
 import { type Event } from '../models';
 import { useIsFollowing } from './SocialData';
@@ -85,6 +86,7 @@ export function SocialFollowButton({
   fullWidth?: boolean;
 }) {
   const { uid } = useAuth();
+  const { error: showError } = useToast();
   const following = useIsFollowing(uid, targetUserId);
   const [busy, setBusy] = useState(false);
 
@@ -93,6 +95,8 @@ export function SocialFollowButton({
     setBusy(true);
     try {
       await followService.toggleFollow(uid, targetUserId);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Could not update follow.');
     } finally {
       setBusy(false);
     }
@@ -125,6 +129,7 @@ export function SocialFollowPill({
   targetUserId: string;
   currentUserId: string;
 }) {
+  const { error: showError } = useToast();
   const following = useIsFollowing(currentUserId, targetUserId);
   const [busy, setBusy] = useState(false);
 
@@ -133,6 +138,8 @@ export function SocialFollowPill({
     setBusy(true);
     try {
       await followService.toggleFollow(currentUserId, targetUserId);
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Could not update follow.');
     } finally {
       setBusy(false);
     }

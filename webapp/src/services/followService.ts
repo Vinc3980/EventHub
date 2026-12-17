@@ -41,6 +41,28 @@ export class FollowService {
       return false;
     }
 
+    // Respect existing account restrictions before creating a new edge.
+    // Unfollowing above stays allowed so a block never traps an old follow.
+    const [actor, target] = await Promise.all([
+      db.users.get(followerId),
+      db.users.get(targetUserId),
+    ]);
+    if (target?.suspended === true) {
+      throw new Error('This account is unavailable.');
+    }
+    if (
+      Array.isArray(target?.blockedUids) &&
+      (target.blockedUids as unknown[]).includes(followerId)
+    ) {
+      throw new Error('You cannot follow this account.');
+    }
+    if (
+      Array.isArray(actor?.blockedUids) &&
+      (actor.blockedUids as unknown[]).includes(targetUserId)
+    ) {
+      throw new Error('Unblock this account before following.');
+    }
+
     const followId = `${followerId}_${targetUserId}`;
     const follow = new Follow({
       id: followId,

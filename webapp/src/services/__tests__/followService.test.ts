@@ -76,4 +76,44 @@ describe('followService.suggestions', () => {
     expect(stopped).toBe(false);
     expect(await firstValue(followService.followingIds('att-14'))).not.toContain('org-1');
   });
+
+  it('prevents self-follow and respects blocked or suspended accounts', async () => {
+    await seedIfEmpty();
+
+    // Self-follow is a no-op and never creates an edge.
+    expect(await followService.toggleFollow('att-14', 'att-14')).toBe(false);
+    expect(await db.follows.get('att-14_att-14')).toBeUndefined();
+
+    // The viewer cannot follow an account that has blocked them.
+    const target = (await db.users.get('org-1'))!;
+    await db.users.put({ ...target, blockedUids: ['att-14'] });
+    await expect(followService.toggleFollow('att-14', 'org-1')).rejects.toThrow(
+      'You cannot follow this account.',
+    );
+    expect(await db.follows.get('att-14_org-1')).toBeUndefined();
+
+    // The viewer must unblock an account before following it.
+    await db.users.put({ ...target, blockedUids: [] });
+    const actor = (await db.users.get('att-14'))!;
+    await db.users.put({ ...actor, blockedUids: ['org-1'] });
+    await expect(followService.toggleFollow('att-14', 'org-1')).rejects.toThrow(
+      'Unblock this account before following.',
+    );
+    expect(await db.follows.get('att-14_org-1')).toBeUndefined();
+
+    // Suspended accounts cannot be followed.
+    await db.users.put({ ...actor, blockedUids: [] });
+    await db.users.put({ ...target, suspended: true });
+    await expect(followService.toggleFollow('att-14', 'org-1')).rejects.toThrow(
+      'This account is unavailable.',
+    );
+    expect(await db.follows.get('att-14_org-1')).toBeUndefined();
+
+    // An existing follow can still be removed after a later block.
+    await db.users.put({ ...target, suspended: false });
+    expect(await followService.toggleFollow('att-14', 'org-1')).toBe(true);
+    await db.users.put({ ...target, suspended: false, blockedUids: ['att-14'] });
+    expect(await followService.toggleFollow('att-14', 'org-1')).toBe(false);
+    expect(await db.follows.get('att-14_org-1')).toBeUndefined();
+  });
 });

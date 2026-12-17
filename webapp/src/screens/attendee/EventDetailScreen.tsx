@@ -426,8 +426,8 @@ export default function EventDetailScreen() {
     if (!uid || !organizerId) return;
     try {
       await followService.toggleFollow(uid, organizerId);
-    } catch {
-      showError('Something went wrong.');
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Something went wrong.');
     }
   }
 

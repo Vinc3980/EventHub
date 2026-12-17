@@ -28,6 +28,15 @@ describe('next redirect', () => {
     expect(safeNext('', '/explore')).toBe('/explore');
   });
 
+  it('sends a signed-out visitor to login and back to home', async () => {
+    await seedIfEmpty();
+    window.history.pushState({}, '', '/home?post=post-1');
+    render(<App />);
+
+    await waitFor(() => expect(window.location.pathname).toBe('/login'), { timeout: 10_000 });
+    expect(new URLSearchParams(window.location.search).get('next')).toBe('/home?post=post-1');
+  }, 30_000);
+
   it('round-trips a private URL through the login screen', async () => {
     await seedIfEmpty();
     window.history.pushState({}, '', '/settings');
