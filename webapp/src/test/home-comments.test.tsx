@@ -88,6 +88,27 @@ describe('home comment icon toggle', () => {
 });
 
 describe('home comments rail collapse (wide layout)', () => {
+  it('keeps the feed navigation and comments panel in normal document flow', async () => {
+    resizeTo(1440);
+    await renderHome();
+    expect(await screen.findByRole('heading', HEADING)).toBeInTheDocument();
+
+    const leftNav = screen.getByRole('complementary', { name: 'Feed navigation' });
+    const rail = document.getElementById('home-comments') as HTMLElement;
+    const panel = within(rail).getByRole('region', { name: 'Comments' });
+    const railInner = rail.firstElementChild as HTMLElement;
+    const panelFrame = panel.parentElement as HTMLElement;
+
+    // Sidebar and comments panel scroll with the document: no sticky/fixed
+    // positioning, and no viewport-sized wrapper around the desktop thread.
+    const pinned = /(?:^|\s)(?:[a-z-]+:)*(?:sticky|fixed)(?:\s|$)/;
+    expect(leftNav.className).not.toMatch(pinned);
+    expect(rail.className).not.toMatch(pinned);
+    expect(railInner.className).not.toMatch(pinned);
+    expect(panel.className).not.toContain('h-full');
+    expect(panelFrame.className).not.toMatch(/\bh-\[|calc\(100vh/);
+  }, 30_000);
+
   it('collapses, keeps the thread mounted with its draft, and reopens', async () => {
     resizeTo(1440);
     await renderHome();

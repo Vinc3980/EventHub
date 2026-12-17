@@ -733,7 +733,7 @@ export default function HomeScreen() {
           {/* Compact vertical navigation (horizontal scroller on phones).
               Phones get navigation from the bottom tabs and Menu drawer, so the
               in-feed rail stays out of the way of the media. */}
-          <aside aria-label="Feed navigation" className="hidden tablet:sticky tablet:top-4 tablet:block tablet:self-start">
+          <aside aria-label="Feed navigation" className="hidden tablet:block">
             <nav className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-1 tablet:mx-0 tablet:flex-col tablet:gap-1 tablet:overflow-visible tablet:px-0 tablet:pb-0">
               {navItems.map((item) => (
                 <FeedNavItem key={item.id} item={item} active={isNavItemActive(item)} onTab={setTab} />
@@ -838,11 +838,12 @@ export default function HomeScreen() {
                   : 'pointer-events-none w-0 pl-0 opacity-0'
               }`}
             >
-              <div className="sticky top-4 w-[304px] ultrawide:w-[340px]">
+              <div className="w-[304px] ultrawide:w-[340px]">
                 {selectedPostId ? (
-                  <div className="h-[calc(100vh-140px)] overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark">
+                  <div className="overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark">
                     <CommentsPanel
                       postId={selectedPostId}
+                      className=""
                       tone="dark"
                       closeLabel="Collapse comments"
                       onClose={() => setCommentsOpen(false)}
