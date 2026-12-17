@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -41,13 +42,26 @@ const TONE_STYLE: Record<ToastTone, { className: string; Icon: typeof InfoCircle
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
+  const timers = useRef<number[]>([]);
+
+  // Dismiss timers must not outlive the provider (e.g. after a test unmounts
+  // the app, or on a route-level remount).
+  useEffect(
+    () => () => {
+      for (const timer of timers.current) window.clearTimeout(timer);
+      timers.current = [];
+    },
+    [],
+  );
 
   const base = useCallback((message: string, tone: ToastTone = 'info') => {
     const id = nextId.current++;
     setItems((prev) => [...prev, { id, message, tone }]);
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      timers.current = timers.current.filter((t) => t !== timer);
       setItems((prev) => prev.filter((t) => t.id !== id));
     }, 3600);
+    timers.current.push(timer);
   }, []);
 
   const value = useMemo<ToastContextValue>(() => {
