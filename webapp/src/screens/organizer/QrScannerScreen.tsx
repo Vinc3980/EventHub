@@ -14,8 +14,12 @@ const registrationService = new RegistrationService();
 type Mode = 'camera' | 'manual' | 'search';
 
 type SearchResult = {
+  key: string;
+  ticketId: string;
   bookingId: string;
   fullName: string;
+  ticketType: string;
+  ticketNumber: number;
   seatNumber: string;
   status: string;
   checkedIn: boolean;
@@ -58,18 +62,24 @@ export default function QrScannerScreen() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [syncNoteDismissed, setSyncNoteDismissed] = useState(() => readSyncNoteDismissed(eventId));
 
+  useEffect(() => {
+    setSyncNoteDismissed(readSyncNoteDismissed(eventId));
+  }, [eventId]);
+
   const { data: recent, error } = useLive(async () => {
-    const [bookingRows, regRows] = await Promise.all([db.bookings.toArray(), db.registrations.toArray()]);
-    const regs = new Map(regRows.map((row) => [String(row['id']), row]));
-    return bookingRows
-      .filter((row) => String(row['eventId']) === eventId && row['checkedIn'] === true)
-      .sort((a, b) => String(b['checkedInAt'] ?? '').localeCompare(String(a['checkedInAt'] ?? '')))
+    const tickets = await registrationService.ticketsForEvent(eventId);
+    return tickets
+      .filter((ticket) => ticket.checkedIn)
+      .sort((a, b) =>
+        (b.checkedInAt?.toISOString() ?? '').localeCompare(a.checkedInAt?.toISOString() ?? ''),
+      )
       .slice(0, 5)
-      .map((row) => ({
-        id: String(row['id']),
-        fullName: String(regs.get(String(row['regId']))?.['fullName'] ?? 'Attendee'),
-        seatNumber: String(row['seatNumber'] ?? ''),
-        checkedInAt: String(row['checkedInAt'] ?? ''),
+      .map((ticket) => ({
+        id: ticket.id,
+        fullName: ticket.holderName || 'Attendee',
+        seatNumber: ticket.seatNumber,
+        ticketType: ticket.ticketType,
+        checkedInAt: ticket.checkedInAt?.toISOString() ?? '',
       }));
   }, [eventId, retry]);
 
@@ -139,18 +149,47 @@ export default function QrScannerScreen() {
     if (term === '') return;
     setSearching(true);
     try {
-      const [bookingRows, regRows] = await Promise.all([db.bookings.toArray(), db.registrations.toArray()]);
+      const tickets = await registrationService.ticketsForEvent(eventId);
+      const found: SearchResult[] = tickets
+        .filter((ticket) => (ticket.holderName || '').toLowerCase().includes(term))
+        .map((ticket) => ({
+          key: ticket.id,
+          ticketId: ticket.id,
+          bookingId: ticket.bookingId,
+          fullName: ticket.holderName,
+          ticketType: ticket.ticketType,
+          ticketNumber: ticket.ticketNumber,
+          seatNumber: ticket.seatNumber,
+          status: ticket.status,
+          checkedIn: ticket.checkedIn,
+          qrCode: ticket.qrCode,
+        }));
+
+      // Legacy bookings that are not confirmed have no issued ticket rows but
+      // should still be discoverable by name so the organizer sees why they
+      // cannot be checked in.
+      const ticketBookingIds = new Set(tickets.map((ticket) => ticket.bookingId));
+      const [bookingRows, regRows] = await Promise.all([
+        db.bookings.where('eventId').equals(eventId).toArray(),
+        db.registrations.toArray(),
+      ]);
       const regs = new Map(regRows.map((row) => [String(row['id']), row]));
-      const found: SearchResult[] = [];
       for (const row of bookingRows) {
-        if (String(row['eventId']) !== eventId) continue;
-        const fullName = String(regs.get(String(row['regId']))?.['fullName'] ?? '');
+        const bookingId = String(row['id'] ?? '');
+        if (ticketBookingIds.has(bookingId)) continue;
+        if (String(row['status'] ?? '') === 'confirmed') continue;
+        const reg = regs.get(String(row['regId'] ?? ''));
+        const fullName = String(reg?.['fullName'] ?? 'Attendee');
         if (!fullName.toLowerCase().includes(term)) continue;
         found.push({
-          bookingId: String(row['id']),
+          key: `legacy-${bookingId}`,
+          ticketId: '',
+          bookingId,
           fullName,
+          ticketType: String(reg?.['ticketType'] ?? 'General'),
+          ticketNumber: 1,
           seatNumber: String(row['seatNumber'] ?? ''),
-          status: String(row['status'] ?? ''),
+          status: String(row['status'] ?? 'pending'),
           checkedIn: row['checkedIn'] === true,
           qrCode: String(row['qrCode'] ?? ''),
         });
@@ -167,8 +206,8 @@ export default function QrScannerScreen() {
       toast('Already checked in.', 'error');
       return;
     }
-    if (result.status === 'cancelled') {
-      toast('This booking has been cancelled.', 'error');
+    if (result.status === 'cancelled' || result.status === 'void') {
+      toast(result.status === 'cancelled' ? 'This booking has been cancelled.' : 'This ticket is no longer valid.', 'error');
       return;
     }
     if (result.qrCode !== '') {
@@ -266,7 +305,7 @@ export default function QrScannerScreen() {
                 </div>
               </div>
               <p className="bg-black/60 px-4 py-4 text-center text-body text-white">
-                Point the camera at the attendee&apos;s QR code
+                Point the camera at each attendee&apos;s ticket QR code
               </p>
             </div>
           </div>
@@ -276,7 +315,7 @@ export default function QrScannerScreen() {
         <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-4 text-center">
           <Keyboard size={56} className="text-textmuted" />
           <h1 className="text-title text-textprimary">Enter code manually</h1>
-          <p className="text-body text-textmuted">Type the QR code or seat number</p>
+          <p className="text-body text-textmuted">Type the ticket QR code or seat number</p>
           <div className="w-full pt-2">
             <Input
               value={manualCode}
@@ -306,7 +345,7 @@ export default function QrScannerScreen() {
           <div className="flex flex-col items-center gap-2 text-center">
             <Profile2User size={44} className="text-textmuted" />
             <h1 className="text-subtitle text-textprimary">Search by attendee name</h1>
-            <p className="text-caption text-textmuted">Partial name search. Type any part of the name.</p>
+            <p className="text-caption text-textmuted">Partial name search across every individual ticket.</p>
           </div>
           <form
             className="flex items-center gap-2"
@@ -329,45 +368,60 @@ export default function QrScannerScreen() {
             </div>
           ) : results.length > 0 ? (
             <div className="space-y-2">
-              {results.map((result) => (
-                <button
-                  key={result.bookingId}
-                  type="button"
-                  onClick={() => void checkInResult(result)}
-                  className="flex w-full items-center gap-3 rounded-base border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors duration-200 hover:border-primary"
-                >
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                      result.checkedIn
-                        ? 'bg-successbg text-success'
-                        : result.status === 'cancelled'
-                          ? 'bg-dangerbg text-danger'
-                          : 'bg-neutralbg text-textmuted'
-                    }`}
+              {results.map((result) => {
+                const isCancelled = result.status === 'cancelled' || result.status === 'void';
+                const isValid = result.status === 'valid' || result.status === 'confirmed' || result.status === '';
+                return (
+                  <button
+                    key={result.key}
+                    type="button"
+                    onClick={() => void checkInResult(result)}
+                    className="flex w-full items-center gap-3 rounded-base border border-border bg-surface px-4 py-3 text-left shadow-card transition-colors duration-200 hover:border-primary"
                   >
-                    {result.checkedIn ? (
-                      <TickCircle size={20} />
-                    ) : result.status === 'cancelled' ? (
-                      <CloseCircle size={20} />
-                    ) : (
-                      <Profile2User size={20} />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-bold text-textprimary">{result.fullName}</span>
-                    <span className="mt-0.5 block truncate text-caption text-textmuted">
-                      {result.seatNumber !== '' ? result.seatNumber : 'No seat assigned'}
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                        result.checkedIn
+                          ? 'bg-successbg text-success'
+                          : isCancelled
+                            ? 'bg-dangerbg text-danger'
+                            : 'bg-neutralbg text-textmuted'
+                      }`}
+                    >
+                      {result.checkedIn ? (
+                        <TickCircle size={20} />
+                      ) : isCancelled ? (
+                        <CloseCircle size={20} />
+                      ) : (
+                        <Profile2User size={20} />
+                      )}
                     </span>
-                  </span>
-                  {result.checkedIn ? (
-                    <span className="shrink-0 text-caption font-semibold text-success">Checked in</span>
-                  ) : result.status === 'cancelled' ? (
-                    <span className="shrink-0 text-caption font-semibold text-danger">Cancelled</span>
-                  ) : (
-                    <span className="shrink-0 text-caption font-semibold text-primary">Check in</span>
-                  )}
-                </button>
-              ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-body font-bold text-textprimary">{result.fullName}</span>
+                      <span className="mt-0.5 block truncate text-caption text-textmuted">
+                        {result.ticketType || 'General'}
+                        {result.ticketNumber > 1 || result.ticketId !== '' ? ` · Ticket ${result.ticketNumber}` : ''}
+                        {' · '}
+                        {result.seatNumber !== '' ? `Seat ${result.seatNumber}` : 'No seat assigned'}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[11px] text-textmuted">
+                        Ref {result.bookingId}
+                        {result.ticketId !== '' ? ` · ${result.ticketId}` : ''}
+                      </span>
+                    </span>
+                    {result.checkedIn ? (
+                      <span className="shrink-0 text-caption font-semibold text-success">Checked in</span>
+                    ) : isCancelled ? (
+                      <span className="shrink-0 text-caption font-semibold text-danger">
+                        {result.status === 'void' ? 'Void' : 'Cancelled'}
+                      </span>
+                    ) : !isValid ? (
+                      <span className="shrink-0 text-caption font-semibold text-textmuted">Not confirmed</span>
+                    ) : (
+                      <span className="shrink-0 text-caption font-semibold text-primary">Check in</span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           ) : searched && query.trim() !== '' ? (
             <p className="py-3 text-center text-body text-textmuted">No attendees found.</p>
@@ -397,7 +451,8 @@ export default function QrScannerScreen() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold text-textprimary">{entry.fullName}</span>
                   <span className="mt-0.5 block truncate text-caption text-textmuted">
-                    {entry.seatNumber !== '' ? entry.seatNumber : 'RSVP'}
+                    {entry.ticketType ? `${entry.ticketType} · ` : ''}
+                    {entry.seatNumber !== '' ? `Seat ${entry.seatNumber}` : 'RSVP'}
                   </span>
                 </span>
                 <span className="shrink-0 text-caption text-textmuted">

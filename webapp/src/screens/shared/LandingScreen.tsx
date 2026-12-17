@@ -55,6 +55,10 @@ const CATEGORY_IMAGE_ALT: Record<string, string> = {
   funeral: 'Memorial candles glowing during a funeral service',
   corporate: 'Attendees seated at a corporate conference',
   social: 'Friends celebrating together at a party',
+  concert: 'Live music performance under stage lights',
+  sports: 'Fans and players celebrating at a sporting event',
+  religious: 'A quiet place of worship prepared for a service',
+  other: 'Guests gathered together at an event',
 };
 
 const DIFFERENTIATORS = [

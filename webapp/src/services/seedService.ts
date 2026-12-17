@@ -363,6 +363,10 @@ const ORGANIZATIONS: Record<EventCategory, string[]> = {
   funeral: FUNERAL_GROUPS,
   corporate: COMPANY_NAMES,
   social: SOCIAL_TABLES,
+  concert: [],
+  sports: [],
+  religious: [],
+  other: [],
 };
 /** Video posts rotate through the bundled clips (see `public/seed/videos/`). */
 const POST_VIDEO_MEDIA = [...WALLPAPER_VIDEOS];
@@ -411,9 +415,17 @@ function longitudeFor(venue: string): number {
   return -0.187 + (hashText(venue) % 100) / 1000;
 }
 
+function seedMediaPool(
+  map: Record<string, string[]>,
+  category: EventCategory,
+): string[] {
+  return map[category] ?? [];
+}
+
 function coverFor(category: EventCategory, index: number): string {
-  const pool = CATEGORY_SEED_IMAGES[category] ?? WALLPAPER_IMAGES;
-  return pool[index % pool.length] ?? WALLPAPER_IMAGES[0];
+  const pool = seedMediaPool(CATEGORY_SEED_IMAGES, category);
+  const effective = pool.length > 0 ? pool : WALLPAPER_IMAGES;
+  return effective[index % effective.length] ?? WALLPAPER_IMAGES[0];
 }
 
 function seedUserRow(p: Person, roles: Role[], index: number, now: Date): Row {
@@ -452,7 +464,7 @@ function seedEventRow(
   );
   // The first two featured events in each category get a muted hero video;
   // everything else uses a still cover (cheap to render in dense grids).
-  const categoryVideos = CATEGORY_SEED_VIDEOS[spec.category] ?? [];
+  const categoryVideos = seedMediaPool(CATEGORY_SEED_VIDEOS, spec.category);
   const used = featuredVideos[spec.category] ?? 0;
   const useVideoCover = spec.featured && categoryVideos.length > 0 && used < 2;
   if (useVideoCover) featuredVideos[spec.category] = used + 1;
@@ -460,7 +472,8 @@ function seedEventRow(
     ? categoryVideos[used % categoryVideos.length]
     : coverFor(spec.category, index);
   const mediaUrls = [cover];
-  const extraPool = CATEGORY_SEED_IMAGES[spec.category] ?? WALLPAPER_IMAGES;
+  const categoryImages = seedMediaPool(CATEGORY_SEED_IMAGES, spec.category);
+  const extraPool = categoryImages.length > 0 ? categoryImages : WALLPAPER_IMAGES;
   const extraMedia = nextInt(rand, 2);
   for (let i = 1; i <= extraMedia; i++) {
     const candidate = extraPool[(hashText(id) + i) % extraPool.length];
@@ -1009,7 +1022,7 @@ function postMedia(
   category?: EventCategory,
 ): string {
   if (spec.isVideo === true) {
-    const categoryVideos = category ? CATEGORY_SEED_VIDEOS[category] : [];
+    const categoryVideos = category ? seedMediaPool(CATEGORY_SEED_VIDEOS, category) : [];
     const pool = categoryVideos.length > 0 ? categoryVideos : POST_VIDEO_MEDIA;
     if (pool.length === 0) return spec.mediaUrl ?? '';
     const url = pool[ordinals.video % pool.length] ?? '';
@@ -1017,7 +1030,7 @@ function postMedia(
     return url;
   }
   if (!spec.mediaUrl) return '';
-  const categoryImages = category ? CATEGORY_SEED_IMAGES[category] : [];
+  const categoryImages = category ? seedMediaPool(CATEGORY_SEED_IMAGES, category) : [];
   const pool = categoryImages.length > 0 ? categoryImages : WALLPAPER_IMAGES;
   if (pool.length > 0) {
     const url = pool[ordinals.image % pool.length];

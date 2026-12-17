@@ -23,23 +23,27 @@ import {
   Input,
   Skeleton,
 } from '../../components/ui';
+import { TicketCard, sampleTicketProps } from '../../components/tickets/TicketCard';
 import { useAuth } from '../../app/AuthProvider';
 import { useToast } from '../../app/ToastProvider';
 import { useLive } from '../../db/live';
 import {
+  BookingLimitException,
   DiscountService,
   EventService,
   InvalidCodeException,
   RegistrationService,
   SoldOutException,
+  type BookingQuote,
 } from '../../services';
 import {
   Event,
+  EventTicket,
   Registration,
   type DiscountCode,
   type EventCategory,
-  type EventTicket,
 } from '../../models';
+import { platformFee } from '../../lib/constants';
 import { formatCurrency, formatDateLong } from '../../lib/format';
 
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Prefer not to say'];
@@ -49,6 +53,10 @@ const RELATIONSHIP_CONFIG: Record<EventCategory, { label: string; options: strin
   funeral: { label: 'Relationship to the family', options: ['Family', 'Friend', 'Colleague', 'Church / group', 'Sympathiser', 'Other'] },
   corporate: { label: 'Delegate type', options: ['Delegate', 'Speaker', 'Sponsor', 'Press', 'Vendor', 'Other'] },
   social: { label: 'Attendee type', options: ['Family', 'Friend', 'Colleague', 'VIP', 'Vendor', 'Other'] },
+  concert: { label: 'Attendee type', options: ['Fan', 'VIP', 'Guest of artist', 'Press', 'Vendor', 'Other'] },
+  sports: { label: 'Attendee type', options: ['Supporter', 'Season ticket holder', 'Guest', 'Volunteer', 'Vendor', 'Other'] },
+  religious: { label: 'Relationship to the gathering', options: ['Member', 'Guest', 'Family', 'Clergy', 'Volunteer', 'Other'] },
+  other: { label: 'Attendee type', options: ['Guest', 'Member', 'VIP', 'Press', 'Vendor', 'Other'] },
 };
 
 interface FieldErrors {
@@ -104,10 +112,15 @@ export default function RegistrationScreen() {
   const discountService = useMemo(() => new DiscountService(), []);
 
   const { data: event, loading, error } = useLive<Event | null>(() => eventService.getEvent(eventId), [eventId]);
+  const { data: availability } = useLive(
+    () => registrationService.availability(eventId),
+    [eventId],
+  );
 
   const [stepIndex, setStepIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [tierName, setTierName] = useState(preselectedTier);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [namesByTier, setNamesByTier] = useState<Record<string, string[]>>({});
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState('');
@@ -123,9 +136,13 @@ export default function RegistrationScreen() {
   const [appliedDiscount, setAppliedDiscount] = useState<DiscountCode | null>(null);
   const [discountError, setDiscountError] = useState<string | null>(null);
   const [discountLoading, setDiscountLoading] = useState(false);
+  const [quote, setQuote] = useState<BookingQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [dirty, setDirty] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const initializedEventRef = useRef('');
 
   const category: EventCategory = event?.category ?? 'social';
   const relationship = RELATIONSHIP_CONFIG[category];
@@ -141,27 +158,183 @@ export default function RegistrationScreen() {
 
   useEffect(() => { headingRef.current?.focus(); }, [stepIndex]);
 
+  // Select one ticket by default (preselected tier from the event page wins).
+  useEffect(() => {
+    if (!event || initializedEventRef.current === event.id) return;
+    initializedEventRef.current = event.id;
+    const first =
+      event.ticketTypes.find((tier) => tier.name === preselectedTier)?.name ??
+      event.ticketTypes[0]?.name ??
+      'General admission';
+    setQuantities({ [first]: 1 });
+  }, [event, preselectedTier]);
+
+  const hasRealTiers = (event?.ticketTypes.length ?? 0) > 0;
+
+  const uiTiers: EventTicket[] = useMemo(() => {
+    if (!event) return [];
+    if (event.ticketTypes.length > 0) return event.ticketTypes;
+    return [new EventTicket({ name: 'General admission', price: 0, capacity: 0 })];
+  }, [event]);
+
+  function remainingFor(tier: EventTicket): number {
+    if (!hasRealTiers) return Number.POSITIVE_INFINITY;
+    if (availability && availability.tiers[tier.name] != null) {
+      return Math.max(0, availability.tiers[tier.name]);
+    }
+    return Math.max(0, tier.capacity);
+  }
+
+  const selectedEntries = useMemo(
+    () =>
+      uiTiers
+        .map((tier) => ({ tier, quantity: quantities[tier.name] ?? 0 }))
+        .filter((entry) => entry.quantity > 0),
+    [uiTiers, quantities],
+  );
+  const totalTickets = selectedEntries.reduce((sum, entry) => sum + entry.quantity, 0);
+  const quantitiesKey = selectedEntries.map((entry) => `${entry.tier.name}:${entry.quantity}`).join('|');
+  const primaryTierName =
+    selectedEntries[0]?.tier.name ?? event?.ticketTypes[0]?.name ?? 'General admission';
+
+  const itemPayload = useMemo(
+    () =>
+      selectedEntries.map((entry) => ({
+        tierName: entry.tier.name,
+        quantity: entry.quantity,
+        attendeeNames: Array.from(
+          { length: entry.quantity },
+          (_, index) => (namesByTier[entry.tier.name]?.[index] ?? '').trim(),
+        ),
+      })),
+    [selectedEntries, namesByTier],
+  );
+
+  const availabilityKey = availability ? JSON.stringify(availability.tiers) : '';
+
+  // Backend-authoritative live quote for the selected tiers and quantities.
+  useEffect(() => {
+    if (!eventId || totalTickets <= 0) {
+      setQuote(null);
+      setQuoteError(totalTickets <= 0 ? 'Select at least one ticket.' : null);
+      setQuoteLoading(false);
+      return;
+    }
+    let active = true;
+    setQuoteLoading(true);
+    setQuoteError(null);
+    registrationService
+      .quoteBooking({
+        eventId,
+        items: selectedEntries.map((entry) => ({
+          tierName: entry.tier.name,
+          quantity: entry.quantity,
+        })),
+        discountCodeId: appliedDiscount?.id,
+      })
+      .then((next) => {
+        if (!active) return;
+        setQuote(next);
+        setQuoteError(null);
+        setQuoteLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setQuote(null);
+        setQuoteError(
+          err instanceof Error ? err.message : 'Could not price this selection.',
+        );
+        setQuoteLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId, quantitiesKey, appliedDiscount?.id, availabilityKey]);
+
   const steps: { id: StepId; label: string; description: string }[] = [
     { id: 'personal', label: 'Personal details', description: 'Tell us who is attending.' },
     { id: 'guest', label: 'Guest information', description: 'Add visit and guest details for this event.' },
-    { id: 'tickets', label: 'Ticket selection', description: 'Choose your ticket and review the total.' },
+    { id: 'tickets', label: 'Ticket selection', description: 'Choose your tickets and review the total.' },
     { id: 'review', label: 'Review and confirm', description: 'Check everything before you continue.' },
   ];
 
-  const ticket: EventTicket | null = useMemo(() => {
-    if (!event || event.ticketTypes.length === 0) return null;
-    const chosen = event.ticketTypes.find((tier) => tier.name === tierName);
-    return chosen ?? event.ticketTypes[0];
-  }, [event, tierName]);
-
-  const originalPrice = ticket?.effectivePrice ?? 0;
-  const discountedPrice = appliedDiscount && originalPrice > 0
-    ? Math.floor(originalPrice * (1 - appliedDiscount.percentOff / 100))
-    : originalPrice;
-  const isFree = originalPrice <= 0;
-  const ctaLabel = isFree ? 'Confirm registration' : `Continue to payment: ${formatCurrency(discountedPrice)}`;
+  const hasPaidTier = selectedEntries.some((entry) => entry.tier.effectivePrice > 0);
+  const ctaLabel =
+    quote == null
+      ? 'Confirm registration'
+      : quote.total > 0
+        ? `Continue to payment: ${formatCurrency(quote.total)}`
+        : 'Confirm registration';
+  const canSubmit =
+    !submitting && totalTickets > 0 && quote != null && !quoteLoading && !quoteError;
 
   const markDirty = () => { if (!dirty) setDirty(true); };
+
+  function canIncrease(tier: EventTicket): boolean {
+    const current = quantities[tier.name] ?? 0;
+    const remaining = remainingFor(tier);
+    const tierLimit =
+      tier.maxPerBooking && tier.maxPerBooking > 0 ? tier.maxPerBooking : Number.POSITIVE_INFINITY;
+    const eventLimit =
+      event?.maxTicketsPerBooking && event.maxTicketsPerBooking > 0
+        ? event.maxTicketsPerBooking
+        : Number.POSITIVE_INFINITY;
+    const next = current + 1;
+    return next <= remaining && next <= tierLimit && totalTickets + 1 <= eventLimit;
+  }
+
+  function changeQty(tier: EventTicket, delta: number) {
+    markDirty();
+    const current = quantities[tier.name] ?? 0;
+    const next = Math.max(0, current + delta);
+    if (next === current) return;
+    if (delta > 0) {
+      const remaining = remainingFor(tier);
+      const tierLimit =
+        tier.maxPerBooking && tier.maxPerBooking > 0 ? tier.maxPerBooking : Number.POSITIVE_INFINITY;
+      const eventLimit =
+        event?.maxTicketsPerBooking && event.maxTicketsPerBooking > 0
+          ? event.maxTicketsPerBooking
+          : Number.POSITIVE_INFINITY;
+      if (next > remaining) {
+        toast(
+          remaining <= 0
+            ? 'This ticket type just sold out. Pick another.'
+            : `Only ${remaining} ${tier.name} ticket${remaining === 1 ? '' : 's'} left.`,
+          'error',
+        );
+        return;
+      }
+      if (next > tierLimit) {
+        toast(
+          `You can book at most ${tierLimit} ${tier.name} ticket${tierLimit === 1 ? '' : 's'} per booking.`,
+          'error',
+        );
+        return;
+      }
+      if (totalTickets + 1 > eventLimit) {
+        toast(
+          `You can book at most ${eventLimit} ticket${eventLimit === 1 ? '' : 's'} per booking.`,
+          'error',
+        );
+        return;
+      }
+    }
+    setQuantities((prev) => ({ ...prev, [tier.name]: next }));
+    if (next === 0) {
+      setNamesByTier((prev) => ({ ...prev, [tier.name]: [] }));
+    }
+  }
+
+  function setAttendeeName(tierName: string, index: number, value: string) {
+    markDirty();
+    setNamesByTier((prev) => {
+      const next = [...(prev[tierName] ?? [])];
+      next[index] = value;
+      return { ...prev, [tierName]: next };
+    });
+  }
 
   async function validateDiscount() {
     const code = discountCode.trim();
@@ -205,7 +378,9 @@ export default function RegistrationScreen() {
   }
 
   function validateTickets(): boolean {
-    if (!ticket) { toast('Select a ticket to continue.', 'error'); return false; }
+    if (totalTickets <= 0) { toast('Select at least one ticket.', 'error'); return false; }
+    if (quoteError) { toast(quoteError, 'error'); return false; }
+    if (!quote || quoteLoading) { toast('Could not price your selection yet. Please try again.', 'error'); return false; }
     return true;
   }
 
@@ -230,11 +405,12 @@ export default function RegistrationScreen() {
 
   async function submit(eventForm: FormEvent<HTMLFormElement>) {
     eventForm.preventDefault();
-    if (submitting || !uid || !ticket) return;
+    if (submitting || !uid) return;
     if (!validatePersonal() || !validateGuest() || !validateTickets()) {
       // jump to first invalid step
       if (!validatePersonal()) { setDirection(-1); setStepIndex(0); return; }
       if (!validateGuest()) { setDirection(-1); setStepIndex(1); return; }
+      if (!validateTickets()) { setDirection(-1); setStepIndex(2); return; }
       return;
     }
     setSubmitting(true);
@@ -253,22 +429,35 @@ export default function RegistrationScreen() {
         jobTitle: jobTitle.trim(),
         emergencyContact: emergencyContact.trim(),
         emergencyPhone: emergencyPhone.trim(),
-        ticketType: ticket.name,
+        ticketType: primaryTierName,
       });
 
       const regId = await registrationService.submitRegistration(registration);
 
-      if (ticket.effectivePrice > 0) {
+      // Re-price through the backend before charging so totals and stock are
+      // authoritative at the moment of submission.
+      const finalQuote = await registrationService.quoteBooking({
+        eventId,
+        items: itemPayload,
+        discountCodeId: appliedDiscount?.id,
+      });
+
+      if (finalQuote.total > 0) {
         const { bookingId } = await registrationService.requestMomoPayment({
           regId,
           eventId,
           userId: uid,
-          amount: discountedPrice,
+          amount: finalQuote.total,
+          items: itemPayload,
+          discountCodeId: appliedDiscount?.id,
         });
         setDirty(false);
         navigate(`/event/${eventId}/pay/${bookingId}`, {
           replace: true,
-          state: { originalAmount: ticket.effectivePrice, discountCodeId: appliedDiscount?.id },
+          state: {
+            originalAmount: finalQuote.subtotal,
+            discountCodeId: appliedDiscount?.id,
+          },
         });
         return;
       }
@@ -278,12 +467,17 @@ export default function RegistrationScreen() {
         eventId,
         userId: uid,
         discountCodeId: appliedDiscount?.id,
+        items: itemPayload,
       });
       setDirty(false);
       navigate(`/booking/${booking.id}`, { replace: true });
     } catch (err) {
       setSubmitting(false);
-      if (err instanceof SoldOutException) {
+      if (
+        err instanceof SoldOutException ||
+        err instanceof BookingLimitException ||
+        err instanceof InvalidCodeException
+      ) {
         showError(err.message);
       } else {
         showError(`Registration failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -417,29 +611,100 @@ export default function RegistrationScreen() {
 
               {current.id === 'tickets' && (
                 <div className="mt-6 space-y-6">
-                  <div className="overflow-hidden rounded-base border border-border">
-                    {(event?.ticketTypes ?? []).map((tier) => {
-                      const selected = ticket?.name === tier.name;
-                      return (
-                        <button key={tier.name} type="button" onClick={() => { markDirty(); setTierName(tier.name); }} aria-pressed={selected}
-                          className={`flex w-full items-center justify-between gap-3 border-b border-border px-4 py-4 text-left transition-colors duration-200 last:border-b-0 ${selected ? 'bg-primary-6' : 'hover:bg-neutralbg'}`}>
-                          <span className="min-w-0">
-                            <span className="flex items-center gap-2">
-                              <span className="truncate text-body font-bold text-textprimary">{tier.name}</span>
-                              {tier.hasEarlyBird && <span className="rounded-pill bg-warningbg px-2 py-0.5 text-[11px] font-bold text-warning">Early-bird</span>}
-                            </span>
-                            <span className="mt-0.5 block text-caption text-textmuted">{tier.effectivePrice > 0 ? formatCurrency(tier.effectivePrice) : 'Free'}</span>
-                          </span>
-                          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-primary' : 'border-border'}`}>
-                            {selected && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
-                          </span>
-                        </button>
-                      );
-                    })}
-                    {(event?.ticketTypes ?? []).length === 0 && <p className="px-4 py-4 text-body text-textmuted">Free</p>}
+                  <div>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">Choose ticket types and quantities</p>
+                      <span className="rounded-pill bg-primary-10 px-2.5 py-1 text-caption font-bold text-primary" aria-live="polite">
+                        {totalTickets} {totalTickets === 1 ? 'ticket' : 'tickets'} selected
+                      </span>
+                    </div>
+                    <div className="overflow-hidden rounded-base border border-border">
+                      {uiTiers.map((tier) => {
+                        const qty = quantities[tier.name] ?? 0;
+                        const remaining = remainingFor(tier);
+                        const soldOut = hasRealTiers && remaining <= 0;
+                        return (
+                          <div
+                            key={tier.name}
+                            className={`border-b border-border px-4 py-4 last:border-b-0 ${
+                              qty > 0 ? 'bg-primary-6/60' : ''
+                            }`}
+                            data-tier={tier.name}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="truncate text-body font-bold text-textprimary">{tier.name}</span>
+                                  {tier.hasEarlyBird && (
+                                    <span className="rounded-pill bg-warningbg px-2 py-0.5 text-[11px] font-bold text-warning">Early-bird</span>
+                                  )}
+                                  {soldOut && (
+                                    <span className="rounded-pill bg-dangerbg px-2 py-0.5 text-[11px] font-bold text-danger">Sold out</span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 text-caption text-textmuted">
+                                  {tier.effectivePrice > 0 ? formatCurrency(tier.effectivePrice) : 'Free'}
+                                  {tier.hasEarlyBird ? ` (was ${formatCurrency(tier.price)})` : ''}
+                                  {hasRealTiers ? ` · ${remaining} available` : ''}
+                                  {tier.maxPerBooking && tier.maxPerBooking > 0
+                                    ? ` · limit ${tier.maxPerBooking} per booking`
+                                    : ''}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  aria-label={`Decrease ${tier.name} quantity`}
+                                  disabled={qty === 0}
+                                  onClick={() => changeQty(tier, -1)}
+                                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-primary transition-colors duration-150 hover:bg-primary-6 disabled:cursor-not-allowed disabled:text-neutral disabled:opacity-50"
+                                >
+                                  <Minus size={16} />
+                                </button>
+                                <span className="w-7 text-center text-body font-bold text-textprimary" data-testid={`qty-${tier.name}`}>
+                                  {qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Increase ${tier.name} quantity`}
+                                  disabled={!canIncrease(tier)}
+                                  onClick={() => changeQty(tier, 1)}
+                                  className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white transition-[filter] duration-150 hover:brightness-95 disabled:cursor-not-allowed disabled:bg-neutral disabled:text-white"
+                                >
+                                  <Add size={16} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {qty > 0 && totalTickets > 1 && (
+                              <div className="mt-3 space-y-2 border-t border-border/70 pt-3">
+                                <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-textmuted">
+                                  {tier.name} attendee names (optional)
+                                </p>
+                                {Array.from({ length: qty }, (_, index) => (
+                                  <Input
+                                    key={index}
+                                    leading={<User size={16} />}
+                                    aria-label={`${tier.name} ticket ${index + 1} attendee name`}
+                                    placeholder={`Ticket ${index + 1} name — defaults to ${fullName.trim() || 'you'}`}
+                                    value={namesByTier[tier.name]?.[index] ?? ''}
+                                    onChange={(e) => setAttendeeName(tier.name, index, e.target.value)}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {event?.maxTicketsPerBooking && event.maxTicketsPerBooking > 0 ? (
+                      <p className="mt-2 text-caption text-textmuted">
+                        Limit {event.maxTicketsPerBooking} tickets per booking for this event.
+                      </p>
+                    ) : null}
                   </div>
 
-                  {!isFree && (
+                  {hasPaidTier && (
                     <div>
                       <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">Discount code</p>
                       {appliedDiscount ? (
@@ -462,23 +727,60 @@ export default function RegistrationScreen() {
                     </div>
                   )}
 
-                  {ticket && (
-                    <div className="rounded-base border border-border bg-neutralbg/30 px-4 py-3">
-                      <div className="flex items-baseline justify-between gap-3 py-1.5">
-                        <span className="min-w-0 truncate text-body text-textmuted">{ticket.name}</span>
-                        <span className="shrink-0 text-body font-semibold text-textprimary">{formatCurrency(originalPrice)}</span>
-                      </div>
-                      {appliedDiscount && originalPrice - discountedPrice > 0 && (
-                        <div className="flex items-baseline justify-between gap-3 py-1.5">
-                          <span className="min-w-0 truncate text-body text-textmuted">Discount</span>
-                          <span className="shrink-0 text-body font-semibold text-success">- {formatCurrency(originalPrice - discountedPrice)}</span>
+                  <div className="rounded-base border border-border bg-neutralbg/30 px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">Live order summary</p>
+                      <span className="text-caption text-textmuted">
+                        {quoteLoading ? 'Updating…' : `${quote?.quantity ?? totalTickets} ${(quote?.quantity ?? totalTickets) === 1 ? 'ticket' : 'tickets'}`}
+                      </span>
+                    </div>
+                    {quoteError && (
+                      <p className="mt-2 text-caption font-semibold text-danger" role="alert">{quoteError}</p>
+                    )}
+                    {quote && quote.items.length > 0 && (
+                      <>
+                        <ul className="mt-2 space-y-1.5">
+                          {quote.items.map((item) => (
+                            <li key={item.tierName} className="flex items-baseline justify-between gap-3 text-body">
+                              <span className="min-w-0 truncate text-textprimary">
+                                <span className="font-bold">{item.quantity} ×</span> {item.tierName}
+                                <span className="text-caption text-textmuted"> @ {formatCurrency(item.unitPrice)}</span>
+                              </span>
+                              <span className="shrink-0 font-semibold text-textprimary">{formatCurrency(item.subtotal)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="mt-2 space-y-1 border-t border-border pt-2">
+                          <div className="flex items-baseline justify-between gap-3 text-body text-textmuted">
+                            <span>Subtotal</span>
+                            <span>{formatCurrency(quote.subtotal)}</span>
+                          </div>
+                          {quote.total > 0 && (
+                            <div className="flex items-baseline justify-between gap-3 text-caption text-textmuted">
+                              <span>Platform fee (2%, included in total)</span>
+                              <span>{formatCurrency(platformFee(quote.total))}</span>
+                            </div>
+                          )}
+                          {quote.discountAmount > 0 && (
+                            <div className="flex items-baseline justify-between gap-3 text-body text-success">
+                              <span>Discount{quote.discountPercent > 0 ? ` (${quote.discountPercent}%)` : ''}</span>
+                              <span>- {formatCurrency(quote.discountAmount)}</span>
+                            </div>
+                          )}
+                          <div className="flex items-baseline justify-between gap-3 border-t border-border pt-1.5 text-subtitle font-extrabold text-textprimary">
+                            <span>Total payable</span>
+                            <span>{quote.total > 0 ? formatCurrency(quote.total) : 'Free'}</span>
+                          </div>
                         </div>
-                      )}
-                      <div className="mt-1 border-t border-border pt-2">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="min-w-0 truncate text-subtitle font-extrabold text-textprimary">Total</span>
-                          <span className="shrink-0 text-subtitle font-extrabold text-textprimary">{formatCurrency(discountedPrice)}</span>
-                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {event && (
+                    <div>
+                      <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">Your ticket design</p>
+                      <div className="mx-auto max-w-[520px]">
+                        <TicketCard event={event} {...sampleTicketProps(event)} sample />
                       </div>
                     </div>
                   )}
@@ -507,12 +809,37 @@ export default function RegistrationScreen() {
                     </dl>
                   </div>
                   <div className="rounded-base border border-border p-4">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">Ticket</p>
-                    <dl className="mt-3 space-y-2 text-body">
-                      <div className="flex justify-between gap-4"><dt className="text-textmuted">Ticket</dt><dd className="font-semibold text-textprimary text-right">{ticket?.name ?? 'Not selected'}</dd></div>
-                      <div className="flex justify-between gap-4"><dt className="text-textmuted">Quantity</dt><dd className="font-semibold text-textprimary text-right">1</dd></div>
-                      <div className="flex justify-between gap-4"><dt className="text-textmuted">Total</dt><dd className="font-extrabold text-textprimary text-right">{formatCurrency(discountedPrice)}</dd></div>
-                    </dl>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-textmuted">Tickets</p>
+                    {quote ? (
+                      <dl className="mt-3 space-y-2 text-body" data-testid="review-quote">
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-textmuted">Total tickets</dt>
+                          <dd className="font-semibold text-textprimary text-right">{quote.quantity}</dd>
+                        </div>
+                        {quote.items.map((item) => (
+                          <div key={item.tierName} className="flex justify-between gap-4">
+                            <dt className="min-w-0 truncate text-textmuted">
+                              {item.quantity} × {item.tierName} <span className="text-caption">@ {formatCurrency(item.unitPrice)}</span>
+                            </dt>
+                            <dd className="shrink-0 font-semibold text-textprimary text-right">{formatCurrency(item.subtotal)}</dd>
+                          </div>
+                        ))}
+                        {quote.discountAmount > 0 && (
+                          <div className="flex justify-between gap-4">
+                            <dt className="text-textmuted">Discount{quote.discountPercent > 0 ? ` (${quote.discountPercent}%)` : ''}</dt>
+                            <dd className="font-semibold text-success text-right">- {formatCurrency(quote.discountAmount)}</dd>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-4 border-t border-border pt-2">
+                          <dt className="font-extrabold text-textprimary">Total</dt>
+                          <dd className="font-extrabold text-textprimary text-right">
+                            {quote.total > 0 ? formatCurrency(quote.total) : 'Free'}
+                          </dd>
+                        </div>
+                      </dl>
+                    ) : (
+                      <p className="mt-2 text-body text-danger">{quoteError ?? 'Select tickets to see your total.'}</p>
+                    )}
                   </div>
                   <p className="text-caption text-textmuted">By continuing, you confirm your registration details are correct. Payment and ticket availability are confirmed by the booking service.</p>
                 </div>
@@ -532,7 +859,7 @@ export default function RegistrationScreen() {
                 <ArrowRight2 size={18} />
               </button>
             ) : (
-              <Button type="submit" size="lg" loading={submitting} disabled={submitting}>
+              <Button type="submit" size="lg" loading={submitting} disabled={!canSubmit}>
                 {ctaLabel}
               </Button>
             )}

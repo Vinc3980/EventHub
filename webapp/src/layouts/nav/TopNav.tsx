@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Desktop top navigation (>=1024px). Sticky, white surface, violet brand identity.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -159,7 +159,7 @@ export function TopNav({ onEventTool }: TopNavProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 hidden h-[72px] shrink-0 border-b border-border bg-surface/95 backdrop-blur desktop:block">
+    <header className="print-hide sticky top-0 z-40 hidden h-[72px] shrink-0 border-b border-border bg-surface/95 backdrop-blur desktop:block">
       <div className="page-container flex h-full items-center gap-5">
         {/* Left: Brand + primary action */}
         <div className="flex shrink-0 items-center gap-4">

@@ -28,6 +28,24 @@ const CATEGORY_COVERS: Record<EventCategory, string[]> = {
     '/seed/images/social-birthday-cake.webp',
     '/seed/images/social-birthday-party.webp',
   ],
+  concert: [
+    '/seed/images/social-live-rap.webp',
+    '/seed/images/social-mic-night.webp',
+    '/seed/images/social-party-group.webp',
+  ],
+  sports: [
+    '/seed/images/social-party-group.webp',
+    '/seed/images/corporate-team-celebration.webp',
+  ],
+  religious: [
+    '/seed/images/wedding-ceremony-gazebo.webp',
+    '/seed/images/funeral-candles.webp',
+    '/seed/images/corporate-venue-hall.webp',
+  ],
+  other: [
+    '/seed/images/social-party-group.webp',
+    '/seed/images/corporate-seminar-room.webp',
+  ],
 };
 
 const GENERIC_FALLBACK = '/seed/images/social-party-group.webp';
@@ -52,6 +70,12 @@ export function categoryGradient(category: string): string {
       return 'linear-gradient(135deg, #4C1D95 0%, #2563EB 100%)';
     case 'social':
       return 'linear-gradient(135deg, #7C3AED 0%, #EC4899 100%)';
+    case 'concert':
+      return 'linear-gradient(135deg, #2E1065 0%, #7C3AED 60%, #DB2777 100%)';
+    case 'sports':
+      return 'linear-gradient(135deg, #065F46 0%, #0EA5E9 100%)';
+    case 'religious':
+      return 'linear-gradient(135deg, #1E3A5F 0%, #6D28D9 100%)';
     default:
       return 'linear-gradient(135deg, #6D28D9 0%, #4C1D95 100%)';
   }

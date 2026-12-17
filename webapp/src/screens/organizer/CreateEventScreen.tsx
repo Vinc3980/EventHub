@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Add, Buildings, Call, Camera, Calendar1, CloseCircle, Flash, Import, Location, Map1, Play, SearchNormal, Timer } from 'iconsax-react';
+import { Add, Buildings, Call, Camera, Calendar1, CloseCircle, Flash, Import, Location, Map1, Play, SearchNormal, TickCircle, Timer } from 'iconsax-react';
 import { useAuth } from '../../app/AuthProvider';
 import { useToast } from '../../app/ToastProvider';
 import { useServiceLive } from '../../components/OrgKit';
@@ -14,8 +14,17 @@ import {
   mediaKindOf,
   readFileAsDataUrl,
 } from '../../lib/media';
-import { Event, EventCentre, EventScheduleItem, EventTicket, type EventCategory, type EventStatus } from '../../models';
+import { Event, EventCentre, EventScheduleItem, EventTicket, type EventCategory, type EventStatus, type TicketThemeCustomization } from '../../models';
 import { AuthService, EventCentreService, EventService, eventScheduleService } from '../../services';
+import { TicketCard, sampleTicketProps } from '../../components/tickets/TicketCard';
+import {
+  CATEGORY_THEME_NOTES,
+  FUNERAL_PATTERNS,
+  TICKET_LAYOUT_OPTIONS,
+  TICKET_PATTERN_OPTIONS,
+  presetsForCategory,
+  resolveTicketTheme,
+} from '../../lib/ticketThemes';
 import {
   Button,
   ConfirmDialog,
@@ -49,7 +58,11 @@ const PROGRAMMES: Record<string, string[]> = {
   wedding: ['Wedding Reception', 'Engagement', 'Traditional Marriage', 'White Wedding', 'Naming Ceremony', 'Anniversary'],
   funeral: ['Funeral Service', 'Burial Service', 'Memorial Service', 'Wake Keeping', 'Thanksgiving Service', 'One Week Observation', 'Final Funeral Rites'],
   corporate: ['Conference', 'Seminar', 'Workshop', 'Product Launch', 'Annual General Meeting', 'Networking Event', 'Training', 'Award Ceremony'],
-  social: ['Birthday Party', 'Concert', 'Party', 'Reunion', 'Festival', 'Church Event', 'Fundraiser', 'Meetup'],
+  social: ['Birthday Party', 'Party', 'Reunion', 'Festival', 'Fundraiser', 'Meetup'],
+  concert: ['Concert', 'Live Music Night', 'Music Festival', 'Album Launch', 'Listening Session', 'Tour'],
+  sports: ['Match', 'Tournament', 'Fitness Challenge', 'Fun Run', 'Sports Gala', 'Training Camp'],
+  religious: ['Church Service', 'Convention', 'Crusade', 'Retreat', 'Thanksgiving Service', 'Bible Study'],
+  other: ['Gathering', 'Workshop', 'Community Event', 'Showcase', 'Meetup'],
 };
 
 interface TierRow {
@@ -59,6 +72,7 @@ interface TierRow {
   capacity: string;
   earlyPrice: string;
   earlyUntil: string;
+  maxPerBooking: string;
 }
 
 interface AgendaRow {
@@ -69,7 +83,7 @@ interface AgendaRow {
 }
 
 function emptyTier(key: string): TierRow {
-  return { key, name: '', price: '', capacity: '', earlyPrice: '', earlyUntil: '' };
+  return { key, name: '', price: '', capacity: '', earlyPrice: '', earlyUntil: '', maxPerBooking: '' };
 }
 
 function emptyAgenda(key: string): AgendaRow {
@@ -142,6 +156,8 @@ export default function CreateEventScreen() {
   const [cover, setCover] = useState('');
   const [gallery, setGallery] = useState<Array<{ url: string; isVideo: boolean }>>([]);
   const [tiers, setTiers] = useState<TierRow[]>([emptyTier(rowKey('tier'))]);
+  const [maxTicketsPerBooking, setMaxTicketsPerBooking] = useState('');
+  const [ticketTheme, setTicketTheme] = useState<TicketThemeCustomization>({});
   const [agenda, setAgenda] = useState<AgendaRow[]>([]);
 
   // Organizer contact / verification (persisted on user profile)
@@ -158,6 +174,9 @@ export default function CreateEventScreen() {
   const [coverOpen, setCoverOpen] = useState(false);
   const coverFileRef = useRef<HTMLInputElement>(null);
   const galleryFileRef = useRef<HTMLInputElement>(null);
+  const bgThemeFileRef = useRef<HTMLInputElement>(null);
+  const eventLogoFileRef = useRef<HTMLInputElement>(null);
+  const organizerLogoFileRef = useRef<HTMLInputElement>(null);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -227,6 +246,12 @@ export default function CreateEventScreen() {
       setLng(ev.lng);
       setCover(ev.coverImageUrl);
       setGallery(ev.mediaUrls.filter((url) => url !== ev.coverImageUrl && url !== '').slice(0, MAX_GALLERY_ITEMS).map((url) => ({ url, isVideo: Event.isVideo(url) })));
+      setTicketTheme(ev.ticketTheme ?? {});
+      setMaxTicketsPerBooking(
+        ev.maxTicketsPerBooking != null && ev.maxTicketsPerBooking > 0
+          ? String(ev.maxTicketsPerBooking)
+          : '',
+      );
       if (ev.ticketTypes.length > 0) {
         setTiers(ev.ticketTypes.map((t) => ({
           key: rowKey('tier'),
@@ -235,6 +260,7 @@ export default function CreateEventScreen() {
           capacity: t.capacity > 0 ? String(t.capacity) : '',
           earlyPrice: t.earlyBirdPrice != null && t.earlyBirdPrice > 0 ? t.earlyBirdPrice.toFixed(2) : '',
           earlyUntil: t.earlyBirdUntil ? t.earlyBirdUntil.slice(0, 10) : '',
+          maxPerBooking: t.maxPerBooking != null && t.maxPerBooking > 0 ? String(t.maxPerBooking) : '',
         })));
       }
       setLoaded(true);
@@ -272,7 +298,7 @@ export default function CreateEventScreen() {
   const dirty =
     title.trim().length > 0 || description.trim().length > 0 || venue.trim().length > 0 || category.length > 0 || date.length > 0 ||
     cover.length > 0 || agenda.some((row) => row.title.trim().length > 0) || programme.length > 0 || venueAddress.trim().length > 0 ||
-    organizerPhone.trim().length > 0 || residentialAddress.trim().length > 0;
+    organizerPhone.trim().length > 0 || residentialAddress.trim().length > 0 || Object.keys(ticketTheme).length > 0 || maxTicketsPerBooking.trim().length > 0;
 
   function setFieldError(key: string, value: string | null) {
     setErrors((prev) => ({ ...prev, [key]: value }));
@@ -292,12 +318,14 @@ export default function CreateEventScreen() {
       if (!hasContent) continue;
       const price = Number(row.price) || 0;
       const early = Number(row.earlyPrice) || 0;
+      const maxPerBooking = Math.floor(Number(row.maxPerBooking) || 0);
       out.push(new EventTicket({
         name: row.name.trim().length > 0 ? row.name.trim() : 'General',
         price,
         capacity: Number(row.capacity) || 0,
         earlyBirdPrice: early > 0 && early < price ? early : undefined,
         earlyBirdUntil: early > 0 && early < price && row.earlyUntil ? new Date(`${row.earlyUntil}T00:00:00`).toISOString() : undefined,
+        maxPerBooking: maxPerBooking > 0 ? maxPerBooking : undefined,
       }));
     }
     return out;
@@ -326,7 +354,33 @@ export default function CreateEventScreen() {
       featured: initial?.featured ?? false,
       featuredUntil: initial?.featuredUntil,
       collaboratorIds: initial?.collaboratorIds ?? [],
+      ticketTheme,
+      maxTicketsPerBooking: Number(maxTicketsPerBooking) > 0 ? Math.floor(Number(maxTicketsPerBooking)) : undefined,
     });
+  }
+
+  function updateTheme(patch: Partial<TicketThemeCustomization>): void {
+    setTicketTheme((prev) => ({ ...prev, ...patch }));
+  }
+
+  async function pickThemeAsset(
+    kind: 'backgroundImageUrl' | 'eventLogoUrl' | 'organizerLogoUrl',
+    file: File | undefined,
+    input: HTMLInputElement | null,
+  ): Promise<void> {
+    if (input) input.value = '';
+    if (!file) return;
+    if (mediaKindOf(file) !== 'image') {
+      toast('Choose an image file for the ticket design.', 'error');
+      return;
+    }
+    try {
+      const url = await readFileAsDataUrl(file, MAX_COVER_IMAGE_BYTES);
+      updateTheme({ [kind]: url });
+    } catch (err) {
+      if (err instanceof MediaSizeError) toast('That image is too large — keep it under 3 MB.', 'error');
+      else toast('Could not read that file.', 'error');
+    }
   }
 
   async function saveAgendaItems(eventId: string): Promise<void> {
@@ -530,6 +584,40 @@ export default function CreateEventScreen() {
   }
 
   const previewEvent = buildEvent('draft');
+  if (!previewEvent.title) previewEvent.title = 'Your event title';
+  if (!previewEvent.venue) previewEvent.venue = 'Venue to be confirmed';
+  const themeCategory: EventCategory = (category.length > 0 ? category : 'other') as EventCategory;
+  const resolvedTheme = resolveTicketTheme(themeCategory, ticketTheme);
+  const themePresets = presetsForCategory(themeCategory);
+  const patternOptions =
+    themeCategory === 'funeral'
+      ? TICKET_PATTERN_OPTIONS.filter((option) => FUNERAL_PATTERNS.includes(option.id))
+      : TICKET_PATTERN_OPTIONS;
+  const themeAssets: {
+    kind: 'backgroundImageUrl' | 'eventLogoUrl' | 'organizerLogoUrl';
+    label: string;
+    hint: string;
+    inputRef: { current: HTMLInputElement | null };
+  }[] = [
+    {
+      kind: 'backgroundImageUrl',
+      label: 'Background image',
+      hint: 'Optional. Dimmed behind ticket details so text stays readable.',
+      inputRef: bgThemeFileRef,
+    },
+    {
+      kind: 'eventLogoUrl',
+      label: 'Event logo',
+      hint: 'Optional. Shown in the ticket header.',
+      inputRef: eventLogoFileRef,
+    },
+    {
+      kind: 'organizerLogoUrl',
+      label: 'Organizer logo',
+      hint: 'Optional. Shown beside your event logo.',
+      inputRef: organizerLogoFileRef,
+    },
+  ];
 
   return (
     <div className="space-y-6 animate-fadeup">
@@ -550,7 +638,7 @@ export default function CreateEventScreen() {
       <Section title="Category and programme" hint="Choose the event type and the programme format.">
         <div className="grid grid-cols-1 gap-4 tablet:grid-cols-2">
           <Field label="Event category" required error={errors.category ?? null}>
-            <Select value={category} invalid={Boolean(errors.category)} onChange={(e) => { setCategory(e.target.value); setProgramme(''); setCustomProgramme(''); if (errors.category) setFieldError('category', null); }}>
+            <Select value={category} invalid={Boolean(errors.category)} onChange={(e) => { setCategory(e.target.value); setProgramme(''); setCustomProgramme(''); setTicketTheme({}); if (errors.category) setFieldError('category', null); }}>
               <option value="">Select a category</option>
               {CATEGORIES.map((value) => <option key={value} value={value}>{capitalize(value)}</option>)}
             </Select>
@@ -688,6 +776,9 @@ export default function CreateEventScreen() {
             <Add size={16} /> Add tier
           </button>
         </div>
+        <Field label="Max tickets per booking" hint="Optional. Caps the total tickets any one booking can buy across all tiers.">
+          <Input type="number" min={0} step={1} value={maxTicketsPerBooking} onChange={(e) => setMaxTicketsPerBooking(e.target.value)} placeholder="No limit" />
+        </Field>
         <div className="space-y-3">
           {tiers.map((row, index) => (
             <div key={row.key} className="rounded-base border border-border bg-background p-4">
@@ -697,9 +788,10 @@ export default function CreateEventScreen() {
               </div>
               <div className="space-y-3">
                 <Field label="Ticket name"><Input value={row.name} onChange={(e) => updateTier(index, { name: e.target.value })} placeholder="e.g. General, VIP" /></Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 tablet:grid-cols-3">
                   <Field label="Price (GHS)"><Input type="number" min={0} step="0.01" value={row.price} onChange={(e) => updateTier(index, { price: e.target.value })} leading={<span className="text-caption text-textmuted">GHS</span>} /></Field>
                   <Field label="Capacity" hint="Max"><Input type="number" min={0} value={row.capacity} onChange={(e) => updateTier(index, { capacity: e.target.value })} /></Field>
+                  <Field label="Max per booking" hint="Optional"><Input type="number" min={0} step={1} value={row.maxPerBooking} onChange={(e) => updateTier(index, { maxPerBooking: e.target.value })} placeholder="No limit" /></Field>
                 </div>
                 <div className="rounded-md border border-warningbg bg-warningbg p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
@@ -714,6 +806,179 @@ export default function CreateEventScreen() {
               </div>
             </div>
           ))}
+        </div>
+      </Section>
+
+      <Section title="Ticket design" hint="Pick a preset, then personalize colours, imagery and layout. Required ticket details stay visible on every design.">
+        <p className="rounded-base border border-border bg-neutralbg/50 px-3.5 py-2.5 text-caption text-textmuted">
+          <span className="font-semibold text-textprimary">{themeCategory === 'other' ? 'Other' : capitalize(themeCategory)}:</span>{' '}
+          {CATEGORY_THEME_NOTES[themeCategory]}
+        </p>
+
+        <div>
+          <p className="mb-2 text-body font-semibold text-textprimary">Preset</p>
+          <div className="grid grid-cols-1 gap-2 tablet:grid-cols-2">
+            {themePresets.map((preset) => {
+              const active = resolvedTheme.presetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setTicketTheme((prev) => ({
+                      backgroundImageUrl: prev.backgroundImageUrl,
+                      eventLogoUrl: prev.eventLogoUrl,
+                      organizerLogoUrl: prev.organizerLogoUrl,
+                      presetId: preset.id,
+                    }))
+                  }
+                  className={`flex w-full items-center justify-between gap-3 rounded-base border px-3.5 py-3 text-left transition-colors duration-150 ${
+                    active ? 'border-primary bg-primary-6' : 'border-border bg-background hover:border-primary'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-start gap-2.5">
+                    <span className="mt-0.5 flex shrink-0 -space-x-1.5">
+                      {[preset.primary, preset.secondary, preset.background, preset.accent].map((swatch) => (
+                        <span
+                          key={swatch}
+                          className="h-5 w-5 rounded-full border border-border"
+                          style={{ backgroundColor: swatch }}
+                        />
+                      ))}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-body font-bold text-textprimary">{preset.name}</span>
+                      <span className="block text-caption text-textmuted">
+                        {preset.category === 'universal' ? 'Universal' : capitalize(preset.category)} · {preset.description}
+                      </span>
+                    </span>
+                  </span>
+                  {active && <TickCircle size={18} className="shrink-0 text-primary" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-body font-semibold text-textprimary">Colours</p>
+            {(ticketTheme.primaryColor || ticketTheme.secondaryColor || ticketTheme.backgroundColor) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setTicketTheme((prev) => ({
+                    ...prev,
+                    primaryColor: undefined,
+                    secondaryColor: undefined,
+                    backgroundColor: undefined,
+                  }))
+                }
+                className="text-caption font-semibold text-primary hover:underline"
+              >
+                Reset to preset colours
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-3 tablet:grid-cols-3">
+            {([
+              { key: 'primaryColor', label: 'Primary', value: resolvedTheme.primary },
+              { key: 'secondaryColor', label: 'Secondary', value: resolvedTheme.secondary },
+              { key: 'backgroundColor', label: 'Background', value: resolvedTheme.background },
+            ] as const).map((entry) => (
+              <Field key={entry.key} label={entry.label}>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label={`${entry.label} colour`}
+                    value={entry.value}
+                    onChange={(e) => updateTheme({ [entry.key]: e.target.value.toUpperCase() })}
+                    className="h-10 w-12 shrink-0 cursor-pointer rounded border border-border bg-surface p-1"
+                  />
+                  <span className="text-body font-semibold text-textprimary" data-testid={`ticket-color-${entry.key}`}>
+                    {entry.value}
+                  </span>
+                </div>
+              </Field>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 tablet:grid-cols-2">
+          <Field label="Background pattern">
+            <Select
+              value={resolvedTheme.pattern}
+              onChange={(e) => updateTheme({ pattern: e.target.value as NonNullable<TicketThemeCustomization['pattern']> })}
+            >
+              {patternOptions.map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Layout">
+            <Select
+              value={resolvedTheme.layout}
+              onChange={(e) => updateTheme({ layout: e.target.value as NonNullable<TicketThemeCustomization['layout']> })}
+            >
+              {TICKET_LAYOUT_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>{option.label} — {option.hint}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        {themeCategory === 'funeral' && (
+          <p className="text-caption text-textmuted">
+            Celebratory graphics are disabled for funeral and memorial events.
+          </p>
+        )}
+
+        <div className="space-y-2">
+          {themeAssets.map((asset) => {
+            const currentUrl = ticketTheme[asset.kind];
+            return (
+              <div key={asset.kind} className="flex flex-wrap items-center justify-between gap-3 rounded-base border border-border bg-background p-3">
+                <div className="min-w-0">
+                  <p className="text-body font-semibold text-textprimary">{asset.label}</p>
+                  <p className="text-caption text-textmuted">{asset.hint}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {currentUrl && (
+                    <img src={currentUrl} alt="" className="h-10 w-10 rounded border border-border object-cover" />
+                  )}
+                  <input
+                    ref={asset.inputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(event) => {
+                      const input = event.currentTarget;
+                      const file = input.files?.[0];
+                      void pickThemeAsset(asset.kind, file, input);
+                    }}
+                  />
+                  <Button size="sm" variant="secondary" onClick={() => asset.inputRef.current?.click()}>
+                    {currentUrl ? 'Replace' : 'Upload'}
+                  </Button>
+                  {currentUrl && (
+                    <Button size="sm" variant="outline" onClick={() => updateTheme({ [asset.kind]: undefined })}>
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div>
+          <p className="mb-2 text-body font-semibold text-textprimary">Live preview</p>
+          <div className="mx-auto max-w-[620px]">
+            <TicketCard event={previewEvent} {...sampleTicketProps(previewEvent)} sample />
+          </div>
+          <p className="mt-2 text-caption text-textmuted">
+            Preview only — every issued ticket uses this design with its own holder, seat and unique QR code.
+          </p>
         </div>
       </Section>
 

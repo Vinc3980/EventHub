@@ -7,11 +7,11 @@ import { useToast } from '../../app/ToastProvider';
 import { useLive } from '../../db/live';
 import { db } from '../../db/db';
 import {
-  DiscountService,
-  RegistrationService,
-  SoldOutException,
+  BookingLimitException,
   EventService,
   RefundService,
+  RegistrationService,
+  SoldOutException,
 } from '../../services';
 import { Event, type Booking } from '../../models';
 import { MOMO_NETWORKS, platformFee } from '../../lib/constants';
@@ -41,13 +41,16 @@ export default function PaymentScreen() {
       : MOMO_NETWORKS[0],
   );
   const [paying, setPaying] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [soldOutOpen, setSoldOutOpen] = useState(false);
-  const redeemed = useRef(false);
+  const [soldOutMessage, setSoldOutMessage] = useState(
+    'This ticket type just sold out. Pick another.',
+  );
+  const initialized = useRef(false);
 
   const registrationService = useMemo(() => new RegistrationService(), []);
   const eventService = useMemo(() => new EventService(), []);
   const refundService = useMemo(() => new RefundService(), []);
-  const discountService = useMemo(() => new DiscountService(), []);
 
   const { data: bookings, error: bookingsError } = useLive(
     () => registrationService.bookingsForUser(uid ?? ''),
@@ -65,69 +68,139 @@ export default function PaymentScreen() {
     [eventId],
   );
 
+  // Legacy compatibility: older bookings have no items, so we fall back to
+  // the registration's chosen tier name for the sold-out pre-check.
   const tierName =
     useLive<string>(
       async () => {
-        if (!booking) return '';
+        if (!booking || booking.items.length > 0) return '';
         const reg = await db.registrations.get(booking.regId);
         return String(reg?.ticketType ?? '');
       },
-      [booking?.regId ?? ''],
+      [booking?.regId ?? '', booking?.items.length ?? 0],
     ).data ?? '';
 
-  const total = payment?.amount ?? navState?.originalAmount ?? 0;
-  const subtotal = navState?.originalAmount ?? payment?.amount ?? 0;
-  const discountAmount = Math.max(0, subtotal - total);
+  const total =
+    payment?.amount ??
+    ((booking && booking.total > 0 ? booking.total : 0) ||
+      navState?.originalAmount ||
+      0);
+  const storedSubtotal = booking && booking.subtotal > 0 ? booking.subtotal : 0;
+  const subtotal =
+    storedSubtotal > 0
+      ? storedSubtotal
+      : booking && booking.total > 0 && booking.discountAmount > 0
+        ? booking.total + booking.discountAmount
+        : navState?.originalAmount ?? total;
+  const discountAmount =
+    booking && booking.discountAmount > 0
+      ? booking.discountAmount
+      : Math.max(0, subtotal - total);
   const fee = platformFee(total);
   const amountLabel = formatCurrency(total);
   const canPay = momoNumber.trim().length > 0 && payment != null;
 
+  const itemRows =
+    booking && booking.items.length > 0
+      ? booking.items.map((item) => ({
+          key: item.tierName,
+          label: `${item.quantity} × ${item.tierName}`,
+          detail: `${formatCurrency(item.unitPrice)} each`,
+          subtotal: item.subtotal,
+        }))
+      : [
+          {
+            key: 'legacy',
+            label: tierName ? `1 × ${tierName}` : 'Ticket',
+            detail: '',
+            subtotal,
+          },
+        ];
+
   useEffect(() => {
     if (!booking) return;
     if (booking.status === 'confirmed') {
-      void finish();
+      navigate(`/booking/${bookingId}`, { replace: true });
       return;
     }
     if (booking.status === 'payment_failed' && phase === 'pending') {
       setPhase('failed');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [booking?.status, phase]);
-
-  async function finish() {
-    if (navState?.discountCodeId && !redeemed.current) {
-      redeemed.current = true;
-      try {
-        await discountService.redeemCode(navState.discountCodeId);
-      } catch {
-        // redemption must never block the ticket
-      }
+    if (!initialized.current) {
+      initialized.current = true;
+      if (booking.status === 'payment_failed') setPhase('failed');
     }
-    navigate(`/booking/${bookingId}`, { replace: true });
+  }, [booking?.status, phase, bookingId, navigate, booking]);
+
+  function handlePaymentError(err: unknown) {
+    if (err instanceof SoldOutException) {
+      setSoldOutMessage(err.message || 'This ticket type just sold out. Pick another.');
+      setSoldOutOpen(true);
+    } else if (err instanceof BookingLimitException) {
+      showError(err.message);
+    } else {
+      showError(
+        err instanceof Error && err.message.length > 0
+          ? err.message
+          : 'Payment request failed. Please try again.',
+      );
+    }
   }
 
   async function pay() {
     if (!payment || !booking || paying) return;
     setPaying(true);
     try {
-      if (tierName.length > 0) {
+      // Failed or non-pending attempts are re-validated (stock, price,
+      // discount) and moved back to pending before retrying the gateway.
+      if (booking.status === 'payment_failed' || payment.status !== 'pending') {
+        await registrationService.reopenMomoPayment(payment.id, bookingId);
+      }
+
+      if (booking.items.length > 0) {
+        const quote = await registrationService.quoteBooking({
+          eventId,
+          items: booking.items.map((item) => ({
+            tierName: item.tierName,
+            quantity: item.quantity,
+            attendeeNames: item.attendeeNames,
+          })),
+          discountCodeId: booking.discountCodeId,
+          excludeBookingId: bookingId,
+        });
+        if (quote.total <= 0) {
+          showError('This booking no longer requires payment. Return to the event to continue.');
+          return;
+        }
+      } else if (tierName.length > 0) {
         const remaining = await eventService.remainingCapacity(eventId, tierName);
         if (remaining === 0) {
+          setSoldOutMessage('This ticket type just sold out. Pick another.');
           setSoldOutOpen(true);
           return;
         }
       }
+
       // SIMULATED: the MoMo gateway call resolves locally, no network request.
       registrationService.resolveMomoPaymentSimulated(payment.id, bookingId);
       setPhase('pending');
     } catch (err) {
-      if (err instanceof SoldOutException) {
-        setSoldOutOpen(true);
-      } else {
-        showError('Payment request failed. Please try again.');
-      }
+      handlePaymentError(err);
     } finally {
       setPaying(false);
+    }
+  }
+
+  async function retry() {
+    if (!payment || !booking) return;
+    setRetrying(true);
+    try {
+      await registrationService.reopenMomoPayment(payment.id, bookingId);
+      setPhase('form');
+    } catch (err) {
+      handlePaymentError(err);
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -181,8 +254,11 @@ export default function PaymentScreen() {
         </span>
         <h1 className="mt-5 text-title text-textprimary">Payment failed</h1>
         <p className="mt-2 text-body text-textmuted">Payment was declined. Please try again.</p>
+        <p className="mt-1 text-caption text-textmuted">
+          No tickets have been issued for this attempt.
+        </p>
         <div className="mt-6 flex w-full max-w-[320px] flex-col gap-3">
-          <Button fullWidth onClick={() => setPhase('form')}>
+          <Button fullWidth loading={retrying} onClick={() => void retry()}>
             Retry
           </Button>
           <Button variant="secondary" fullWidth onClick={cancel}>
@@ -204,38 +280,64 @@ export default function PaymentScreen() {
             <p className="truncate text-subtitle text-textprimary">
               {event?.title ?? 'Payment'}
             </p>
-            <p className="truncate text-caption text-textmuted">{event?.venue}</p>
+            <p className="truncate text-caption text-textmuted">
+              {event?.venue}
+              <span className="mx-1.5">·</span>
+              Ref {booking.id}
+            </p>
           </div>
         </div>
 
         <div className="mt-4 space-y-2 border-t border-border pt-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate text-body text-textmuted">Ticket subtotal</span>
-            <span className="shrink-0 text-body font-semibold text-textprimary">
-              {formatCurrency(subtotal)}
-            </span>
-          </div>
-          {discountAmount > 0 && (
+          <ul className="space-y-2">
+            {itemRows.map((row) => (
+              <li key={row.key} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-semibold text-textprimary">
+                    {row.label}
+                  </span>
+                  {row.detail && (
+                    <span className="block text-caption text-textmuted">{row.detail}</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-body font-semibold text-textprimary">
+                  {formatCurrency(row.subtotal)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="space-y-2 border-t border-border pt-2">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 truncate text-body text-textmuted">Discount</span>
-              <span className="shrink-0 text-body font-semibold text-success">
-                - {formatCurrency(discountAmount)}
+              <span className="min-w-0 truncate text-body text-textmuted">Ticket subtotal</span>
+              <span className="shrink-0 text-body font-semibold text-textprimary">
+                {formatCurrency(subtotal)}
               </span>
             </div>
-          )}
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate text-body text-textmuted">Platform fee (2%)</span>
-            <span className="shrink-0 text-body font-semibold text-textprimary">
-              {formatCurrency(fee)}
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-border pt-3">
-            <span className="min-w-0 truncate text-subtitle font-extrabold text-textprimary">
-              Total
-            </span>
-            <span className="shrink-0 text-subtitle font-extrabold text-textprimary">
-              {formatCurrency(total)}
-            </span>
+            {discountAmount > 0 && (
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate text-body text-textmuted">Discount</span>
+                <span className="shrink-0 text-body font-semibold text-success">
+                  - {formatCurrency(discountAmount)}
+                </span>
+              </div>
+            )}
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0 truncate text-body text-textmuted">
+                Platform fee (2%, included)
+              </span>
+              <span className="shrink-0 text-body font-semibold text-textprimary">
+                {formatCurrency(fee)}
+              </span>
+            </div>
+            <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-border pt-3">
+              <span className="min-w-0 truncate text-subtitle font-extrabold text-textprimary">
+                Total
+              </span>
+              <span className="shrink-0 text-subtitle font-extrabold text-textprimary">
+                {formatCurrency(total)}
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -272,7 +374,7 @@ export default function PaymentScreen() {
       </section>
 
       <Sheet open={soldOutOpen} onClose={() => setSoldOutOpen(false)} title="Sold out" variant="center">
-        <p className="text-body text-textmuted">This ticket type just sold out. Pick another.</p>
+        <p className="text-body text-textmuted">{soldOutMessage}</p>
         <div className="mt-4">
           <Button fullWidth onClick={() => setSoldOutOpen(false)}>
             Close

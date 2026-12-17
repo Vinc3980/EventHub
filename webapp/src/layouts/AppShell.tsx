@@ -52,7 +52,7 @@ export function AppShell() {
         className={`flex min-h-screen flex-col bg-background ${layout === 'bare' ? 'h-screen' : ''}`}
         data-backdrop={backdrop}
       >
-        <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur">
+        <header className="print-hide sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur">
           <button
             type="button"
             aria-label="Go back"
@@ -95,7 +95,7 @@ export function AppShell() {
         <CompactTopBar onOpenMenu={() => setDrawerOpen(true)} />
         {!online && <OfflineBanner />}
 
-        <main id="main-content" className="page-container min-w-0 flex-1 pb-24 pt-6 tablet:pb-12">
+        <main id="main-content" className="app-main page-container min-w-0 flex-1 pb-24 pt-6 tablet:pb-12">
           <div key={location.key} className="motion-page-enter">
             <PageHeader />
             <Suspense fallback={FALLBACK}>

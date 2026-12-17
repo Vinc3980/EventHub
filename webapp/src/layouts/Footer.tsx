@@ -12,7 +12,7 @@ export function Footer({ uid }: { uid: string | null }) {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="brand-field mt-16 bg-deepviolet text-white">
+    <footer className="print-hide brand-field mt-16 bg-deepviolet text-white">
       <div className="mx-auto w-full max-w-[1440px] px-4 py-12 tablet:px-6 wide:px-8">
         <div className="mb-10 flex flex-col gap-6 border-b border-white/12 pb-8 tablet:flex-row tablet:items-end tablet:justify-between">
           <div>

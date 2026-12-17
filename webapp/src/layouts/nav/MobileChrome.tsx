@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Compact chrome for <1024px: slim top bar and bottom tab bar.
  */
 import { useState } from 'react';
@@ -17,7 +17,7 @@ export function CompactTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur desktop:hidden">
+      <header className="print-hide sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur desktop:hidden">
         <BrandLogo to={user ? '/home' : '/'} size="sm" showWordmark={false} ariaLabel="EventHub home" />
         <button
           type="button"
@@ -46,7 +46,7 @@ export function CompactTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
 export function BottomTabs({ onOpenMenu }: { onOpenMenu: () => void }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex h-[68px] items-stretch border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur tablet:hidden"
+      className="print-hide fixed inset-x-0 bottom-0 z-40 flex h-[68px] items-stretch border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur tablet:hidden"
       aria-label="Primary"
     >
       {BOTTOM_TABS.map(({ to, label, icon: Icon }) => (

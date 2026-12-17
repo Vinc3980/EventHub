@@ -15,6 +15,7 @@ export class EventHubDatabase extends Dexie {
   guestList!: Table<Record<string, unknown>, string>;
   registrations!: Table<Record<string, unknown>, string>;
   bookings!: Table<Record<string, unknown>, string>;
+  tickets!: Table<Record<string, unknown>, string>;
   payments!: Table<Record<string, unknown>, string>;
   refunds!: Table<Record<string, unknown>, string>;
   posts!: Table<Record<string, unknown>, string>;
@@ -60,6 +61,9 @@ export class EventHubDatabase extends Dexie {
     });
     this.version(2).stores({
       eventCentres: '&id, name, region, city, status',
+    });
+    this.version(3).stores({
+      tickets: '&id, &qrCode, bookingId, eventId, userId, regId, seatNumber',
     });
   }
 }

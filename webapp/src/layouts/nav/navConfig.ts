@@ -21,9 +21,12 @@ import {
   Heart,
   Information,
   Lifebuoy,
+  Medal,
   Message,
   MessageQuestion,
   Money,
+  Moon,
+  Music,
   NotificationBing,
   Note,
   People,
@@ -98,6 +101,26 @@ export const CATEGORY_META: Record<string, { label: string; description: string;
     label: 'Social & parties',
     description: 'Concerts, birthdays, reunions and beach days.',
     icon: Star,
+  },
+  concert: {
+    label: 'Concerts & music',
+    description: 'Live shows, festivals and listening sessions.',
+    icon: Music,
+  },
+  sports: {
+    label: 'Sports',
+    description: 'Matches, tournaments and fitness events.',
+    icon: Medal,
+  },
+  religious: {
+    label: 'Religious',
+    description: 'Services, conventions and faith gatherings.',
+    icon: Moon,
+  },
+  other: {
+    label: 'Other',
+    description: 'Everything else worth gathering for.',
+    icon: Star1,
   },
 };
 

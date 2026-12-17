@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Shared page header (section 3.3): breadcrumb trail + page heading.
  *
  * Rendering rule, driven by route metadata:
@@ -25,14 +25,14 @@ export function PageHeader({ actions }: { actions?: ReactNode }) {
   // Crumbs-only row (screen renders its own heading below).
   if (!meta.header) {
     return (
-      <nav aria-label="Breadcrumb" className="mb-3">
+      <nav aria-label="Breadcrumb" className="print-hide mb-3">
         <CrumbTrail crumbs={crumbs} />
       </nav>
     );
   }
 
   return (
-    <div className="mb-5 min-w-0">
+    <div className="print-hide mb-5 min-w-0">
       {crumbs.length > 0 && (
         <nav aria-label="Breadcrumb" className="mb-2">
           <CrumbTrail crumbs={crumbs} />

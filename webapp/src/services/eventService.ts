@@ -1,7 +1,7 @@
 import { liveQuery, type Observable, type Table } from 'dexie';
 import { db } from '../db/db';
 import { id, nowIso } from '../lib/ids';
-import { Event, parseDate } from '../models';
+import { Event, Ticket, parseDate } from '../models';
 
 async function readDoc(
   table: Table<Record<string, unknown>, string>,
@@ -95,8 +95,10 @@ export class EventService {
       ownerId: newOwnerId,
       title: `${srcEvent.title} (Copy)`,
       category: srcEvent.category,
+      programme: srcEvent.programme,
       date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       venue: srcEvent.venue,
+      venueAddress: srcEvent.venueAddress,
       lat: srcEvent.lat,
       lng: srcEvent.lng,
       description: srcEvent.description,
@@ -105,6 +107,8 @@ export class EventService {
       coverImageUrl: srcEvent.coverImageUrl,
       mediaUrls: srcEvent.mediaUrls,
       collaboratorIds: [],
+      ticketTheme: srcEvent.ticketTheme,
+      maxTicketsPerBooking: srcEvent.maxTicketsPerBooking,
     });
     return this.createEvent(copy);
   }
@@ -179,20 +183,37 @@ export class EventService {
     }
   }
 
+  /** Quantities of each tier in a booking row (legacy rows default to 1). */
+  private async _quantitiesForBooking(
+    booking: Record<string, unknown>,
+  ): Promise<Record<string, number>> {
+    const result: Record<string, number> = {};
+    const rawItems = booking.items;
+    if (Array.isArray(rawItems) && rawItems.length > 0) {
+      for (const raw of rawItems as Record<string, unknown>[]) {
+        const name = String(raw.tierName ?? raw.ticketType ?? '');
+        const quantity = Math.floor(Number(raw.quantity ?? 0));
+        if (quantity > 0) result[name] = (result[name] ?? 0) + quantity;
+      }
+      return result;
+    }
+    const regId = booking.regId as string | null;
+    if (regId == null) return result;
+    const reg = await readDoc(db.registrations, regId);
+    if (reg == null) return result;
+    const tierName = (reg.ticketType as string) ?? '';
+    if (tierName.length > 0) result[tierName] = 1;
+    return result;
+  }
+
   async soldCountForTier(eventId: string, tierName: string): Promise<number> {
     let count = 0;
     const bookings = await db.bookings.toArray();
     for (const booking of bookings) {
       if (booking.eventId !== eventId) continue;
       if (booking.status !== 'confirmed') continue;
-
-      const regId = booking.regId as string | null;
-      if (regId == null) continue;
-      const reg = await readDoc(db.registrations, regId);
-      if (reg == null) continue;
-      if ((reg.ticketType as string) != tierName) continue;
-
-      count++;
+      const quantities = await this._quantitiesForBooking(booking);
+      count += quantities[tierName] ?? 0;
     }
     return count;
   }
@@ -216,7 +237,15 @@ export class EventService {
     for (const booking of bookings) {
       if (booking.eventId !== eventId) continue;
       if (booking.status !== 'confirmed') continue;
-      count++;
+      const rawItems = booking.items;
+      if (Array.isArray(rawItems) && rawItems.length > 0) {
+        for (const raw of rawItems as Record<string, unknown>[]) {
+          const quantity = Math.floor(Number(raw.quantity ?? 0));
+          if (quantity > 0) count += quantity;
+        }
+      } else {
+        count++;
+      }
     }
     return count;
   }
@@ -240,8 +269,33 @@ export class EventService {
     for (const booking of bookings) {
       if (booking.eventId !== eventId) continue;
 
+      const bookingId = String(booking.id ?? '');
       const regId = booking.regId as string | null;
       const reg = regId != null ? await readDoc(db.registrations, regId) : null;
+      const ticketRows =
+        bookingId.length > 0
+          ? await db.tickets.where('bookingId').equals(bookingId).toArray()
+          : [];
+
+      if (ticketRows.length > 0) {
+        const sortedTickets = ticketRows
+          .map((row) => Ticket.fromMap(String(row.id ?? ''), row))
+          .sort((a, b) => a.ticketNumber - b.ticketNumber);
+        for (const ticket of sortedTickets) {
+          rows.push([
+            ticket.holderName || ((reg?.fullName as string) ?? ''),
+            ticket.ticketType || ((reg?.ticketType as string) ?? ''),
+            (reg?.phone as string) ?? '',
+            (reg?.attendeeType as string) ?? '',
+            (reg?.organization as string) ?? '',
+            (reg?.dietary as string) ?? '',
+            (reg?.gender as string) ?? '',
+            ticket.checkedIn ? 'Yes' : 'No',
+            ticket.seatNumber,
+          ]);
+        }
+        continue;
+      }
 
       rows.push([
         (reg?.fullName as string) ?? '',

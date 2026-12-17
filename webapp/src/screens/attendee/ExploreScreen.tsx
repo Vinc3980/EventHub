@@ -30,6 +30,7 @@ import { useSavedEvents } from '../../hooks/useSavedEvents';
 import { db } from '../../db/db';
 import { EventService } from '../../services';
 import { formatCurrency, formatDateCard } from '../../lib/format';
+import { CATEGORIES } from '../../lib/constants';
 import { Event, type EventCategory } from '../../models';
 import { coverCandidatesForCategory, resolveEventCover } from '../../lib/eventImagery';
 
@@ -259,7 +260,7 @@ export default function ExploreScreen() {
           >
             All
           </FilterChip>
-          {(['wedding', 'funeral', 'corporate', 'social'] as CategoryFilter[]).map((value) => (
+          {(CATEGORIES as readonly CategoryFilter[]).map((value) => (
             <FilterChip
               key={value}
               selected={!peopleOnly && category === value}

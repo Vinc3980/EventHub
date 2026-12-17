@@ -287,20 +287,80 @@ select {
 }
 
 /* ---------------------------------------------------------------------------
-   Print — ticket view on the booking confirmation screen
+   Print — clean admission tickets only (booking screen + PDF mirrors)
    --------------------------------------------------------------------------- */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
+  html,
   body {
-    background: var(--eh-surface);
+    background: #ffffff !important;
   }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+  .print-hide,
   .no-print {
     display: none !important;
   }
   .print-only {
     display: block !important;
   }
+  .app-main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+  .page-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
   .print-ticket {
     box-shadow: none !important;
     border: 1px solid var(--eh-border) !important;
+  }
+
+  /* Ticket stack: only tickets owed to the user's chosen scope print. */
+  .ticket-batch {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  .ticket-batch .ticket-print-item {
+    display: block !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 186mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .ticket-batch[data-scope='selected'] .ticket-print-item:not(.is-print-target) {
+    display: none !important;
+  }
+  .ticket-batch[data-scope='selected'] .ticket-print-item.is-print-target:not(:first-child) {
+    page-break-before: auto;
+  }
+  .ticket-batch[data-scope='all'] .ticket-print-item + .ticket-print-item {
+    page-break-before: always;
+    break-before: page;
+    margin-top: 0 !important;
+  }
+  .ticket-batch .ticket-card {
+    width: 100% !important;
+    max-width: 186mm !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .ticket-card svg {
+    max-width: 100%;
   }
 }

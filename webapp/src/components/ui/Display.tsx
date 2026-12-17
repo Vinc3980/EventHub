@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import {
+  Activity,
   Calendar1,
   CloseCircle,
   Heart,
   Information,
+  Moon,
+  Music,
   NotificationBing,
   Star,
   Ticket,
@@ -415,7 +418,7 @@ export function ErrorState({
 
 export function OfflineBanner() {
   return (
-    <div className="flex items-center gap-2 bg-warningbg px-4 py-2 text-caption text-textprimary">
+    <div className="print-hide flex items-center gap-2 bg-warningbg px-4 py-2 text-caption text-textprimary">
       <NotificationBing size={14} className="text-warning" />
       <span className="min-w-0 truncate">You are offline. Showing saved data.</span>
     </div>
@@ -536,5 +539,9 @@ export function CategoryIcon({
   if (category === 'wedding') return <Heart size={size} variant="Bold" className={className} />;
   if (category === 'funeral') return <Calendar1 size={size} className={className} />;
   if (category === 'corporate') return <Ticket size={size} className={className} />;
+  if (category === 'concert') return <Music size={size} className={className} />;
+  if (category === 'sports') return <Activity size={size} className={className} />;
+  if (category === 'religious') return <Moon size={size} className={className} />;
+  if (category === 'other') return <Ticket size={size} className={className} />;
   return <Star size={size} className={className} />;
 }

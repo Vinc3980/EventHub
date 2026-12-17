@@ -169,7 +169,7 @@ export function NavDrawer({ open, onClose, onEventTool }: NavDrawerProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex" role="dialog" aria-modal="true" aria-label="Menu">
+    <div className="print-hide fixed inset-0 z-[60] flex" role="dialog" aria-modal="true" aria-label="Menu">
       <button
         type="button"
         aria-label="Close menu"

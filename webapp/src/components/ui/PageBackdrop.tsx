@@ -30,7 +30,7 @@ export function PageBackdrop({
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden ${className}`}
+      className={`print-hide pointer-events-none fixed inset-0 -z-10 overflow-hidden ${className}`}
       style={{ backgroundColor: 'var(--eh-background)' }}
     >
       {rich && (

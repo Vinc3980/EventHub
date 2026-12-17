@@ -318,17 +318,12 @@ export default function EventDetailScreen() {
     useLive<number>(() => eventService.confirmedAttendeeCount(eventId), [eventId, retry, bookingKey])
       .data ?? 0;
 
-  const capacity = useLive<Record<string, number>>(
-    async () => {
-      if (!event) return {};
-      const out: Record<string, number> = {};
-      for (const tier of event.ticketTypes) {
-        out[tier.name] = await eventService.remainingCapacity(eventId, tier.name);
-      }
-      return out;
-    },
-    [eventId, event?.ticketTypes.map((tier) => tier.name).join('|') ?? ''],
+  const eventAvailability = useLive(
+    () => registrationService.availability(eventId),
+    [eventId, retry, bookingKey],
   ).data;
+  const capacity = eventAvailability?.tiers;
+  const maxTicketsPerBooking = eventAvailability?.maxTicketsPerBooking ?? 0;
 
   const attendeeRows = useLive<{ id: string; name: string; seat: string; checkedIn: boolean }[]>(
     async () => {
@@ -399,6 +394,10 @@ export default function EventDetailScreen() {
 
   const isFree = event.isFree;
   const cheapest = event.cheapestPrice;
+  const allSoldOut =
+    event.ticketTypes.length > 0 &&
+    capacity != null &&
+    event.ticketTypes.every((tier) => (capacity[tier.name] ?? 0) <= 0);
 
   async function joinWaitlist(tierName: string) {
     if (!uid) return;
@@ -461,6 +460,9 @@ export default function EventDetailScreen() {
                     : remaining != null && remaining >= 0
                       ? `${remaining} of ${tier.capacity} left`
                       : `${tier.capacity} left`}
+                  {tier.maxPerBooking && tier.maxPerBooking > 0
+                    ? ` · limit ${tier.maxPerBooking} per booking`
+                    : ''}
                 </p>
                 <span className="mt-1 inline-block">
                   {tier.effectivePrice > 0 ? (
@@ -496,15 +498,26 @@ export default function EventDetailScreen() {
             </div>
           );
         })}
+        {event.ticketTypes.length > 0 && maxTicketsPerBooking > 0 && (
+          <p className="border-b border-border px-4 py-2.5 text-caption text-textmuted">
+            Up to {maxTicketsPerBooking} {maxTicketsPerBooking === 1 ? 'ticket' : 'tickets'} per booking
+          </p>
+        )}
         {withCta && (
           <div className="border-t border-border p-4">
-            <Button
-              fullWidth
-              size="lg"
-              onClick={() => navigate(`/event/${eventId}/register`)}
-            >
-              {isFree ? 'RSVP Free' : `Get Tickets: ${formatCurrency(cheapest, { compact: true })}`}
-            </Button>
+            {allSoldOut ? (
+              <Button fullWidth size="lg" variant="secondary" disabled>
+                Sold out
+              </Button>
+            ) : (
+              <Button
+                fullWidth
+                size="lg"
+                onClick={() => navigate(`/event/${eventId}/register`)}
+              >
+                {isFree ? 'RSVP Free' : `Get Tickets: ${formatCurrency(cheapest, { compact: true })}`}
+              </Button>
+            )}
           </div>
         )}
       </section>
@@ -718,9 +731,15 @@ export default function EventDetailScreen() {
       )}
 
       <div className="sticky bottom-[68px] z-30 -mx-4 mt-4 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur desktop:hidden">
-        <Button fullWidth size="lg" onClick={() => navigate(`/event/${eventId}/register`)}>
-          {isFree ? 'RSVP Free' : `Get Tickets: ${formatCurrency(cheapest, { compact: true })}`}
-        </Button>
+        {allSoldOut ? (
+          <Button fullWidth size="lg" variant="secondary" disabled>
+            Sold out
+          </Button>
+        ) : (
+          <Button fullWidth size="lg" onClick={() => navigate(`/event/${eventId}/register`)}>
+            {isFree ? 'RSVP Free' : `Get Tickets: ${formatCurrency(cheapest, { compact: true })}`}
+          </Button>
+        )}
       </div>
 
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title="Event options">

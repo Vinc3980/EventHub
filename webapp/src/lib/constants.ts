@@ -10,7 +10,27 @@ export type Medium = (typeof MEDIUMS)[number];
 
 export const MOMO_NETWORKS = ['MTN MoMo', 'Telecel Cash', 'AT Money'] as const;
 
-export const CATEGORIES = ['wedding', 'funeral', 'corporate', 'social'] as const;
+export const CATEGORIES = [
+  'wedding',
+  'funeral',
+  'corporate',
+  'social',
+  'concert',
+  'sports',
+  'religious',
+  'other',
+] as const;
+
+export const CATEGORY_LABELS: Record<(typeof CATEGORIES)[number], string> = {
+  wedding: 'Wedding',
+  funeral: 'Funeral / memorial',
+  corporate: 'Corporate',
+  social: 'Social / party',
+  concert: 'Concert / music',
+  sports: 'Sports',
+  religious: 'Religious',
+  other: 'Other',
+};
 
 /** SIMULATED payout schedule — 1 day after an event ends, one batch per event. */
 export const PAYOUT_OFFSET_DAYS = 1;
