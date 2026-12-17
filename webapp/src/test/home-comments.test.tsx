@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { setSessionUid } from '../db/db';
+import { postService } from '../services';
 import { seedIfEmpty } from '../services/seedService';
 import { resetDatabase } from './setup';
 
@@ -25,6 +26,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   resizeTo(1024);
 });
 
@@ -100,6 +102,8 @@ describe('home comments rail collapse (wide layout)', () => {
     const input = await screen.findByLabelText('Write a comment');
     await userEvent.type(input, 'see you there');
     expect(input).toHaveValue('see you there');
+    // Media nodes stay mounted too, so playback/gallery state is not reset.
+    const video = document.querySelector('video');
 
     const toggle = await screen.findByRole('button', { name: /Hide comments/ });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -123,5 +127,68 @@ describe('home comments rail collapse (wide layout)', () => {
     await waitFor(() => expect(rail).toHaveAttribute('aria-hidden', 'false'));
     expect(rail?.className).toContain('w-[360px]');
     expect(screen.getByLabelText('Write a comment')).toHaveValue('see you there');
+    expect(document.querySelector('video')).toBe(video);
+  }, 30_000);
+
+  it('shows the empty state, posts a long comment, and updates the live counts', async () => {
+    resizeTo(1440);
+    await renderHome();
+
+    const emptyButton = (
+      await screen.findAllByRole('button', { name: /^View comments, 0 comments/ })
+    )[0];
+    await userEvent.click(emptyButton);
+    await waitFor(() => expect(emptyButton).toHaveAttribute('aria-pressed', 'true'));
+
+    const rail = document.getElementById('home-comments');
+    expect(rail).not.toBeNull();
+    const panel = within(rail as HTMLElement);
+    expect(panel.getByRole('heading', { name: /^Comments \(0\)/ })).toBeInTheDocument();
+    expect(panel.getByText('No comments yet.')).toBeInTheDocument();
+    expect(panel.getByText('Be the first to comment.')).toBeInTheDocument();
+
+    const longComment =
+      'What a night — the whole crowd stayed on their feet until the last song. '.repeat(6).trim();
+    const input = panel.getByLabelText('Write a comment');
+    fireEvent.change(input, { target: { value: longComment } });
+    await userEvent.click(panel.getByRole('button', { name: 'Post' }));
+
+    expect(await panel.findByText(longComment)).toBeInTheDocument();
+    expect(panel.getByRole('heading', { name: /^Comments \(1\)/ })).toBeInTheDocument();
+    expect(panel.queryByText('No comments yet.')).not.toBeInTheDocument();
+    expect(panel.getByLabelText('Write a comment')).toHaveValue('');
+    await waitFor(() =>
+      expect(emptyButton).toHaveAttribute('aria-label', 'View comments, 1 comment'),
+    );
+  }, 30_000);
+
+  it('prevents duplicate submissions while busy and keeps the draft when posting fails', async () => {
+    resizeTo(1440);
+    await renderHome();
+    expect(await screen.findByRole('heading', HEADING)).toBeInTheDocument();
+
+    const input = await screen.findByLabelText('Write a comment');
+    await userEvent.type(input, 'Double check');
+    let rejectPost!: (error: Error) => void;
+    const addComment = vi.spyOn(postService, 'addComment').mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectPost = reject;
+        }),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+    expect(addComment).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+    expect(addComment).toHaveBeenCalledTimes(1);
+
+    rejectPost(new Error('offline'));
+    await waitFor(() =>
+      expect(screen.getByText(/Could not post your comment: offline/)).toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Write a comment')).toHaveValue('Double check');
+    expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled();
+    expect(addComment).toHaveBeenCalledTimes(1);
   }, 30_000);
 });
