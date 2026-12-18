@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Route metadata — the single source of truth for the document <title>,
  * breadcrumbs, active top-nav group, public/private decision and page layout
  * (section 3.4 of the spec). It replaces the old hand-written TITLES regex
@@ -104,6 +104,14 @@ export const ROUTE_META: readonly RouteMeta[] = [
     pattern: '/u/:uid/following',
     title: 'Following',
     parent: '/u/:uid',
+    navGroup: 'none',
+    public: true,
+    layout: 'default',
+  },
+  {
+    pattern: '/post/:postId',
+    title: 'Post',
+    parent: '/',
     navGroup: 'none',
     public: true,
     layout: 'default',
@@ -459,3 +467,4 @@ export function documentTitle(pathname: string): string {
   if (meta.pattern === '/' || meta.pattern === '/landing') return 'EventHub';
   return `${meta.title} · EventHub`;
 }
+

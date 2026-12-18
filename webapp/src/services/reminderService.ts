@@ -20,6 +20,8 @@ const writeReminder = async (
   userId: string,
   eventTitle: string,
   body: string,
+  eventId?: string,
+  bookingId?: string,
 ): Promise<void> => {
   const notificationId = id('ntf');
   const notification = new Notification({
@@ -28,6 +30,11 @@ const writeReminder = async (
     type: 'event_reminder',
     title: `Upcoming: ${eventTitle}`,
     body,
+    targetType: eventId ? 'event' : undefined,
+    targetId: eventId,
+    eventId,
+    bookingId,
+    referenceId: bookingId,
     createdAt: new Date(),
   });
   // SIMULATED
@@ -45,8 +52,10 @@ export class ReminderService {
     eventTitle: string;
     eventDate: Date;
     userId?: string | null;
+    eventId?: string;
   }): Promise<void> {
     const { bookingId, eventTitle, eventDate } = opts;
+    const eventId = opts.eventId;
     const userId = opts.userId ?? null;
 
     if (userId !== null) {
@@ -71,14 +80,26 @@ export class ReminderService {
       // SIMULATED
       const timer = setTimeout(() => {
         pendingReminders.delete(target);
-        void writeReminder(uid, eventTitle, 'Your event starts in 24 hours.');
+        void writeReminder(
+          uid,
+          eventTitle,
+          'Your event starts in 24 hours.',
+          eventId,
+          bookingId,
+        );
       }, scheduledTime.getTime() - now);
       pendingReminders.set(target, timer);
     } else {
       // SIMULATED
       const timer = setTimeout(() => {
         pendingReminders.delete(target);
-        void writeReminder(uid, eventTitle, 'Your event is starting soon!');
+        void writeReminder(
+          uid,
+          eventTitle,
+          'Your event is starting soon!',
+          eventId,
+          bookingId,
+        );
       }, SOON_DELAY_MS);
       pendingReminders.set(target, timer);
     }

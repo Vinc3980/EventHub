@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Add, Buildings, Call, Camera, Calendar1, CloseCircle, Flash, Import, Location, Map1, Play, SearchNormal, TickCircle, Timer } from 'iconsax-react';
 import { useAuth } from '../../app/AuthProvider';
@@ -137,6 +137,7 @@ export default function CreateEventScreen() {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const composerReturn = searchParams.get('returnTo') === 'composer';
 
   const [initial, setInitial] = useState<Event | null>(null);
   const [loaded, setLoaded] = useState(!isEditing);
@@ -468,7 +469,12 @@ export default function CreateEventScreen() {
       const eventId = await eventService.saveDraft(buildEvent('draft'));
       await saveAgendaItems(eventId);
       toast('Draft saved.');
-      navigate('/organizer/events');
+      if (composerReturn) {
+        sessionStorage.setItem('eventhub.composer.createdEventId', eventId);
+        navigate(`/home?compose=1&createdEventId=${encodeURIComponent(eventId)}`);
+      } else {
+        navigate('/organizer/events');
+      }
     } catch (err) {
       toast(`Could not save draft: ${String(err)}`, 'error');
     } finally {
@@ -497,7 +503,12 @@ export default function CreateEventScreen() {
         const eventId = await eventService.createEvent(buildEvent('pending_review'));
         await eventService.submitForReview(eventId);
         await saveAgendaItems(eventId);
+        if (composerReturn) {
+          sessionStorage.setItem('eventhub.composer.createdEventId', eventId);
+          navigate('/home?compose=1&createdEventId=' + encodeURIComponent(eventId));
+        } else {
         navigate(`/organizer/events/${eventId}/guests`);
+        }
       }
     } catch (err) {
       toast(`Could not save: ${String(err)}`, 'error');

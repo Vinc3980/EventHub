@@ -15,6 +15,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TopNav } from '../layouts/nav/TopNav';
+import { ToastProvider } from '../app/ToastProvider';
 
 // Polyfill PointerEvent in JSDOM if needed
 if (typeof window !== 'undefined' && typeof window.PointerEvent === 'undefined') {
@@ -54,7 +55,9 @@ vi.mock('../components/SocialData', () => ({
 function renderNav() {
   return render(
     <MemoryRouter initialEntries={['/home']}>
-      <TopNav />
+      <ToastProvider>
+        <TopNav />
+      </ToastProvider>
     </MemoryRouter>,
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseSquare, Warning2 } from 'iconsax-react';
 import { Button } from './Button';
@@ -36,6 +36,8 @@ export function Sheet({
   chromeless?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const autoTitleId = useId();
+  const titleId = labelledBy ?? autoTitleId;
   useFocusTrap(panelRef, { active: open });
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export function Sheet({
       className="fixed inset-0 z-[70] flex items-end justify-center tablet:items-center"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? labelledBy : undefined}
+      aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : (ariaLabel ?? 'Dialog')}
     >
       <button
@@ -80,7 +82,7 @@ export function Sheet({
         {!chromeless && (
           <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
             {title ? (
-              <h2 id={labelledBy} className="min-w-0 truncate text-title text-textprimary">
+              <h2 id={titleId} className="min-w-0 truncate text-title text-textprimary">
                 {title}
               </h2>
             ) : (

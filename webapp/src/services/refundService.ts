@@ -3,6 +3,7 @@ import { db } from '../db/db';
 import { id, nowIso } from '../lib/ids';
 import { Booking, Payment, Refund } from '../models';
 import { RegistrationService } from './registrationService';
+import { notificationService } from './notificationService';
 
 async function readDoc(
   table: Table<Record<string, unknown>, string>,
@@ -70,7 +71,34 @@ export class RefundService {
       const regService = new RegistrationService();
       await regService.cancelBooking(bookingId, { byOrganizer: true });
       await this._removeGuestListEntries(bookingId);
+      await this._notifyRefund(bookingId, 'refund_approved', {
+        title: 'Refund approved',
+        body: 'Your refund has been approved.',
+      });
     }
+  }
+
+  private async _notifyRefund(
+    bookingId: string,
+    type: 'refund_approved' | 'refund_denied',
+    copy: { title: string; body: string },
+  ): Promise<void> {
+    const booking = await readDoc(db.bookings, bookingId);
+    const userId = typeof booking?.['userId'] === 'string' ? booking['userId'] : '';
+    const eventId = typeof booking?.['eventId'] === 'string' ? booking['eventId'] : '';
+    if (userId.length === 0) return;
+    if ((await db.users.get(userId)) == null) return;
+    await notificationService.saveLocal({
+      uid: userId,
+      type,
+      title: copy.title,
+      body: copy.body,
+      targetType: 'booking',
+      targetId: bookingId,
+      bookingId,
+      eventId,
+      referenceId: bookingId,
+    });
   }
 
   private async _removeGuestListEntries(bookingId: string): Promise<void> {
@@ -95,6 +123,15 @@ export class RefundService {
       denialReason: reason,
       resolvedAt: nowIso(),
     });
+    const bookingId = data['bookingId'] as string | null;
+    if (bookingId != null) {
+      await this._notifyRefund(bookingId, 'refund_denied', {
+        title: 'Refund denied',
+        body: reason.trim().length > 0
+          ? `Your refund request was denied: ${reason}`
+          : 'Your refund request was denied.',
+      });
+    }
   }
 
   refundsForEvent(eventId: string): Observable<Refund[]> {

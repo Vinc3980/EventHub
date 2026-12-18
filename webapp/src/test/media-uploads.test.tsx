@@ -64,7 +64,7 @@ describe('composer video attachment', () => {
       { timeout: 10_000 },
     );
     await userEvent.click(prompt);
-    const textarea = await screen.findByLabelText('Share an update', {}, { timeout: 10_000 });
+    const textarea = await screen.findByLabelText('Post caption', {}, { timeout: 10_000 });
     await userEvent.type(textarea, 'Last night was unreal');
 
     const videoButton = await screen.findByRole('button', { name: 'Video' }, { timeout: 10_000 });
@@ -74,7 +74,7 @@ describe('composer video attachment', () => {
 
     // The Video button narrows the picker to video files before clicking.
     await userEvent.click(videoButton);
-    expect(input.accept).toBe('video/*');
+    expect(input.accept).toBe('video/mp4,video/webm');
 
     await userEvent.upload(
       input,
@@ -83,18 +83,22 @@ describe('composer video attachment', () => {
       }),
     );
     expect(
-      await screen.findByText('That video is too large. Keep it under 15 MB.', {}, {
+      await screen.findByText('"huge.mp4" is too large. Max 100 MB.', {}, {
         timeout: 10_000,
       }),
     ).toBeInTheDocument();
 
     await userEvent.upload(input, new File(['tiny'], 'clip.mp4', { type: 'video/mp4' }));
-    expect(
-      await screen.findByLabelText('Video attachment preview', {}, { timeout: 10_000 }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove video' })).toBeInTheDocument();
+    expect(await screen.findByText('clip.mp4', {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove media' })).toBeInTheDocument();
 
-    await userEvent.click(within(form!).getByRole('button', { name: 'Post' }));
+    await userEvent.click(within(form!).getByRole('button', { name: 'Publish' }));
+    const confirm = await screen.findByRole(
+      'dialog',
+      { name: 'Confirm publication' },
+      { timeout: 10_000 },
+    );
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Confirm and publish' }));
     await waitFor(
       async () => {
         const posts = await db.posts.toArray();

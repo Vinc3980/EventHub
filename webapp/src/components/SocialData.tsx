@@ -8,12 +8,14 @@ import { notificationService } from '../services/notificationService';
 import { reviewService } from '../services/reviewService';
 import { EventService } from '../services/eventService';
 import { RegistrationService } from '../services/registrationService';
+import { postService } from '../services/postService';
 import {
   type Booking,
   type Chat,
   Event,
   Message,
   type Notification,
+  Post,
   type Review,
   User,
 } from '../models';
@@ -143,6 +145,17 @@ export function useNotifications(uid: string | null | undefined): StreamState<No
   return useSocialStream<Notification[]>(source);
 }
 
+export function useProfilePosts(
+  authorId: string | null | undefined,
+  viewerUid: string | null | undefined,
+): StreamState<Post[]> {
+  const source = useMemo(
+    () => (authorId ? postService.postsByAuthor(authorId, viewerUid) : null),
+    [authorId, viewerUid],
+  );
+  return useSocialStream<Post[]>(source);
+}
+
 export function useOrganizerReviews(
   organizerId: string | null | undefined,
 ): StreamState<Review[]> {
@@ -166,6 +179,7 @@ export interface ChatMeta {
   unread: boolean;
   muted: boolean;
   readByAll: boolean;
+  peerId?: string;
 }
 
 export function useChatMeta(
@@ -180,7 +194,7 @@ export function useChatMeta(
       const messageById = new Map<string, Record<string, unknown>>();
       for (const row of messageRows) messageById.set(String(row.id ?? ''), row);
       for (const chat of chats ?? []) {
-        const [title, coverUrl, lastMessage, unread, muted, chatRow] = await Promise.all([
+        const [eventTitle, eventCover, lastMessage, unread, muted, chatRow] = await Promise.all([
           chatService.eventTitleForChat(chat.id),
           chatService.eventCoverForChat(chat.id),
           chatService.lastMessageForChat(chat.id),
@@ -190,8 +204,22 @@ export function useChatMeta(
         ]);
         const members = Array.isArray(chatRow?.memberIds)
           ? (chatRow.memberIds as string[])
-          : [];
+          : Array.isArray(chatRow?.attendeeIds)
+            ? (chatRow.attendeeIds as string[])
+            : [];
         const recipients = members.filter((member) => member !== uid);
+        const isDirect = chatRow?.type === 'direct';
+        const peerId = isDirect ? recipients[0] : undefined;
+        let title = eventTitle ?? 'Event chat';
+        let coverUrl = eventCover;
+        if (isDirect) {
+          const peer = peerId ? await db.users.get(peerId) : undefined;
+          title =
+            peer && typeof peer.name === 'string' && peer.name.trim().length > 0
+              ? peer.name
+              : 'Direct message';
+          coverUrl = peer && typeof peer.avatarUrl === 'string' ? peer.avatarUrl : '';
+        }
         const rawLast = lastMessage ? messageById.get(lastMessage.id) : undefined;
         const readBy = Array.isArray(rawLast?.readBy) ? (rawLast.readBy as string[]) : [];
         const readByAll =
@@ -200,7 +228,7 @@ export function useChatMeta(
           recipients.length > 0 &&
           recipients.every((member) => readBy.includes(member));
         out[chat.id] = {
-          title: title ?? 'Event chat',
+          title,
           coverUrl,
           lastMessage,
           senderName: lastMessage
@@ -209,6 +237,7 @@ export function useChatMeta(
           unread,
           muted,
           readByAll,
+          peerId,
         };
       }
       return out;
@@ -281,20 +310,48 @@ export function useChatRow(
   return useLiveQuery(async () => (chatId ? chatService.getChat(chatId) : null), [chatId]);
 }
 
-export function useChatHeader(chatId: string | null | undefined): {
+export function useChatHeader(
+  chatId: string | null | undefined,
+  uid?: string | null,
+): {
   title: string;
   coverUrl: string;
+  peerId: string | null;
 } {
-  const title = useLive(
-    async () => (await chatService.eventTitleForChat(chatId ?? '')) ?? 'Event chat',
-    [chatId],
-  );
-  const coverUrl = useLive(
-    async () => chatService.eventCoverForChat(chatId ?? ''),
-    [chatId],
+  const header = useLive(
+    async () => {
+      const id = chatId ?? '';
+      if (!id) return { title: 'Event chat', coverUrl: '', peerId: null as string | null };
+      const row = await chatService.getChat(id);
+      if (row?.type === 'direct') {
+        const members = Array.isArray(row.memberIds)
+          ? (row.memberIds as string[])
+          : Array.isArray(row.attendeeIds)
+            ? (row.attendeeIds as string[])
+            : [];
+        const peerId = members.find((member) => member !== uid) ?? null;
+        if (peerId) {
+          const peer = await db.users.get(peerId);
+          return {
+            title:
+              peer && typeof peer.name === 'string' && peer.name.trim().length > 0
+                ? peer.name
+                : 'Direct message',
+            coverUrl: peer && typeof peer.avatarUrl === 'string' ? peer.avatarUrl : '',
+            peerId,
+          };
+        }
+        return { title: 'Direct message', coverUrl: '', peerId: null };
+      }
+      const title = (await chatService.eventTitleForChat(id)) ?? 'Event chat';
+      const coverUrl = await chatService.eventCoverForChat(id);
+      return { title, coverUrl, peerId: null as string | null };
+    },
+    [chatId, uid],
   );
   return {
-    title: title.data ?? 'Event chat',
-    coverUrl: coverUrl.data ?? '',
+    title: header.data?.title ?? 'Event chat',
+    coverUrl: header.data?.coverUrl ?? '',
+    peerId: header.data?.peerId ?? null,
   };
 }

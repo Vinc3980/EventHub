@@ -382,15 +382,23 @@ export default function OrganizerEventDetail() {
     if (!text || !uid || !event) return;
     setWorking('post');
     try {
-      await postService.createPost(new Post({ id: '', authorId: uid, eventId, text, timestamp: new Date() }));
+      const postId = await postService.createPost(
+        new Post({ id: '', authorId: uid, eventId, text, timestamp: new Date() }),
+      );
+      const notified = new Set<string>();
       for (const booking of bookings) {
-        if (booking.status === 'confirmed' && booking.userId !== uid) {
+        if (booking.status === 'confirmed' && booking.userId !== uid && !notified.has(booking.userId)) {
+          notified.add(booking.userId);
           await notificationService.saveLocal({
             uid: booking.userId,
             title: `New update on ${event.title}`,
             body: text.length > 100 ? `${text.substring(0, 100)}...` : text,
             type: 'event_update',
+            targetType: 'event',
             targetId: eventId,
+            eventId,
+            postId,
+            actorId: uid,
           });
         }
       }
@@ -410,14 +418,23 @@ export default function OrganizerEventDetail() {
     setWorking('message');
     let count = 0;
     try {
+      const messaged = new Set<string>();
       for (const booking of bookings) {
-        if (booking.status === 'confirmed' && booking.userId !== event.ownerId) {
+        if (
+          booking.status === 'confirmed' &&
+          booking.userId !== event.ownerId &&
+          !messaged.has(booking.userId)
+        ) {
+          messaged.add(booking.userId);
           await notificationService.saveLocal({
             uid: booking.userId,
             title: `Message from ${event.title}`,
             body: message,
             type: 'event_update',
+            targetType: 'event',
             targetId: eventId,
+            eventId,
+            actorId: uid ?? undefined,
           });
           count += 1;
         }

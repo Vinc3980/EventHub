@@ -16,5 +16,6 @@ export * from './reminderService';
 export * from './reportService';
 export * from './reviewService';
 export * from './seedService';
+export * from './socialAccess';
 export * from './waitlistService';
 export * from './eventCentreService';

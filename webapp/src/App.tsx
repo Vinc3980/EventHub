@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+﻿import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './app/AuthProvider';
 import { ErrorBoundary } from './app/ErrorBoundary';
@@ -29,6 +29,7 @@ const ProfileScreen = lazy(withChunkRetry(() => import('./screens/shared/Profile
 const UserProfileScreen = lazy(withChunkRetry(() => import('./screens/shared/UserProfileScreen')));
 const FollowListScreen = lazy(withChunkRetry(() => import('./screens/shared/FollowListScreen')));
 const NotificationsScreen = lazy(withChunkRetry(() => import('./screens/shared/NotificationsScreen')));
+const PostDetailScreen = lazy(withChunkRetry(() => import('./screens/shared/PostDetailScreen')));
 const BlockedAccountsScreen = lazy(withChunkRetry(() => import('./screens/shared/BlockedAccountsScreen')));
 const PaymentMethodsScreen = lazy(withChunkRetry(() => import('./screens/shared/PaymentMethodsScreen')));
 
@@ -152,6 +153,7 @@ export default function App() {
                   <Route path="/explore" element={<ExploreScreen />} />
                   <Route path="/event/:eventId" element={<EventDetailScreen />} />
                   <Route path="/event/:eventId/register" element={<RegistrationScreen />} />
+                  <Route path="/post/:postId" element={<PostDetailScreen />} />
                   <Route path="/u/:uid" element={<UserProfileScreen />} />
                   <Route path="/u/:uid/followers" element={<FollowListScreen mode="followers" />} />
                   <Route path="/u/:uid/following" element={<FollowListScreen mode="following" />} />
@@ -268,3 +270,4 @@ export default function App() {
     </StartupGate>
   );
 }
+

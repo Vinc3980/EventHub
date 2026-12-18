@@ -7,8 +7,10 @@ import {
   Check,
   CloseCircle,
   Copy,
+  DocumentText,
   Flag,
   Lock,
+  Paperclip2,
   Send,
 } from 'iconsax-react';
 import { useAuth } from '../../app/AuthProvider';
@@ -18,6 +20,7 @@ import { db } from '../../db/db';
 import { id } from '../../lib/ids';
 import { Message } from '../../models';
 import { CoverMedia } from '../../components/ui';
+import { readFileAsDataUrl } from '../../lib/media';
 import {
   useChatHeader,
   useChatRow,
@@ -47,7 +50,7 @@ const SWIPE_MAX_PX = 56;
 const LONG_PRESS_MS = 600;
 
 type ReadStatus = 'sent' | 'delivered' | 'read';
-type MenuAction = 'pin' | 'reply' | 'copy';
+type MenuAction = 'pin' | 'reply' | 'copy' | 'delete';
 
 function sameDay(a: Date, b: Date): boolean {
   return (
@@ -257,7 +260,7 @@ function MessageBubble({
             )}
 
             <div
-              className={`max-w-[75%] border px-[14px] py-[10px] text-left ${radiusClass} ${
+              className={`min-w-[3rem] max-w-[min(78%,42rem)] border px-[14px] py-[10px] text-left [overflow-wrap:anywhere] ${radiusClass} ${
                 isMe ? 'border-primary bg-primary text-white' : 'border-border bg-surface'
               }`}
             >
@@ -276,7 +279,37 @@ function MessageBubble({
                   </p>
                 </div>
               )}
-              <p className="whitespace-pre-wrap break-words text-[14px] leading-[1.35]">{text}</p>
+              {item.message.attachments && item.message.attachments.length > 0 && (
+                <div className="mb-2 space-y-2">
+                  {item.message.attachments.map((att) => (
+                    <div key={att.id || att.url} className="overflow-hidden rounded-md border border-black/10 bg-black/5">
+                      {att.kind === 'image' ? (
+                        <a href={att.url} target="_blank" rel="noreferrer" className="block">
+                          <img src={att.url} alt={att.name} className="max-h-72 w-full object-cover" loading="lazy" />
+                        </a>
+                      ) : att.kind === 'video' ? (
+                        <video src={att.url} controls playsInline preload="metadata" className="max-h-72 w-full bg-black" />
+                      ) : (
+                        <a href={att.url} download={att.name} className={`flex items-center gap-2 px-3 py-2 text-left ${isMe ? 'text-white' : 'text-textprimary'}`}>
+                          <DocumentText size={18} className="shrink-0" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[13px] font-semibold">{att.name}</span>
+                            <span className={`block text-[11px] ${isMe ? 'text-white/70' : 'text-textmuted'}`}>{att.mime || 'Document'}{att.size ? ` · ${Math.max(1, Math.round(att.size/1024))} KB` : ''}</span>
+                          </span>
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(text || item.message.deletedAt) && (
+                <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-[14px] leading-[1.45] ${item.message.deletedAt ? 'italic opacity-80' : ''}`}>
+                  {item.message.deletedAt ? 'This message was deleted.' : text}
+                </p>
+              )}
+              {item.message.editedAt && !item.message.deletedAt && (
+                <span className={`mt-1 block text-[10px] ${isMe ? 'text-white/70' : 'text-textmuted'}`}>edited</span>
+              )}
               {pinned && (
                 <span className="mt-1 block">
                   <Flag size={10} className="text-primary" />
@@ -316,8 +349,11 @@ export default function ChatThreadScreen() {
   const [focused, setFocused] = useState(false);
   const [replyTo, setReplyTo] = useState<ThreadMessage | null>(null);
   const [menuItem, setMenuItem] = useState<ThreadMessage | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<Array<{id:string;name:string;url:string;kind:'image'|'video'|'document';mime:string;size:number}>>([]);
+  const [uploadingAtt, setUploadingAtt] = useState(false);
+  const attachInputRef = useRef<HTMLInputElement>(null);
 
-  const { title, coverUrl } = useChatHeader(chatId);
+  const { title, coverUrl, peerId } = useChatHeader(chatId, uid);
   const { data: thread, error } = useThreadMessages(chatId);
   const chatRow = useChatRow(chatId);
 
@@ -353,13 +389,39 @@ export default function ChatThreadScreen() {
     node.scrollTop = node.scrollHeight;
   }, [messageCount, chatId]);
 
+  async function pickAttachments(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setUploadingAtt(true);
+    try {
+      const next: Array<{id:string;name:string;url:string;kind:'image'|'video'|'document';mime:string;size:number}> = [];
+      for (const file of Array.from(files).slice(0, 6)) {
+        const isImage = file.type.startsWith('image/');
+        const isVideo = file.type.startsWith('video/');
+        const kind = isImage ? 'image' : isVideo ? 'video' : 'document';
+        const max = kind === 'video' ? 100_000_000 : kind === 'image' ? 10_000_000 : 20_000_000;
+        if (file.size <= 0) { toast.error(`"${file.name}" is empty.`); continue; }
+        if (file.size > max) { toast.error(`"${file.name}" is too large.`); continue; }
+        const url = await readFileAsDataUrl(file, max);
+        next.push({ id: id('att'), name: file.name || 'Attachment', url, kind, mime: file.type || 'application/octet-stream', size: file.size });
+      }
+      if (next.length) setPendingAttachments((prev) => [...prev, ...next].slice(0, 10));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach file.');
+    } finally {
+      setUploadingAtt(false);
+      if (attachInputRef.current) attachInputRef.current.value = '';
+    }
+  }
+
   async function send() {
     const text = draft.trim();
-    if (text === '' || sending || !uid) return;
+    if ((text === '' && pendingAttachments.length === 0) || sending || !uid) return;
     const reply = replyTo;
+    const atts = pendingAttachments;
     setSending(true);
     setReplyTo(null);
     setDraft('');
+    setPendingAttachments([]);
 
     const clientId = id('msg');
     const message = new Message({
@@ -370,6 +432,7 @@ export default function ChatThreadScreen() {
       timestamp: new Date(),
       status: 'sent',
       clientId,
+      attachments: atts,
     });
     await chatService.sendMessage(chatId, message);
 
@@ -379,7 +442,7 @@ export default function ChatThreadScreen() {
       if (row !== undefined && typeof row.id === 'string') {
         await db.messages.update(row.id, {
           replyToMessageId: reply.message.id,
-          replyToPreview: reply.message.text,
+          replyToPreview: reply.message.text || (reply.message.attachments?.[0]?.name ?? 'Attachment'),
         });
       }
     }
@@ -402,21 +465,36 @@ export default function ChatThreadScreen() {
       setReplyTo(target);
       return;
     }
-    void navigator.clipboard.writeText(target.message.text);
+    if (action === 'delete') {
+      if (!uid) return;
+      try {
+        await chatService.deleteMessage(target.message.id, uid);
+        toast.success('Message deleted.');
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not delete message.');
+      }
+      return;
+    }
+    const text = target.message.text || '';
+    if (!text) { toast.error('No text to copy.'); return; }
+    void navigator.clipboard.writeText(text);
     toast.success('Message copied.');
   }
 
   const pinnedItems = (thread ?? []).filter((item) => item.pinned);
   const regularItems = (thread ?? []).filter((item) => !item.pinned);
-  const canSend = draft.trim().length > 0 && !sending;
+  const canSend = (draft.trim().length > 0 || pendingAttachments.length > 0) && !sending && !uploadingAtt;
 
   return (
     <div className="flex min-h-[calc(100vh-160px)] animate-fadeup flex-col gap-3">
       <div className="flex min-w-0 items-center">
         <button
           type="button"
-          disabled={eventId === null}
-          onClick={() => eventId !== null && navigate(`/event/${eventId}`)}
+          disabled={eventId === null && peerId === null}
+          onClick={() => {
+            if (peerId !== null) navigate(`/u/${peerId}`);
+            else if (eventId !== null) navigate(`/event/${eventId}`);
+          }}
           className="flex min-w-0 items-center gap-3 text-left disabled:cursor-default"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-skeleton">
@@ -427,7 +505,9 @@ export default function ChatThreadScreen() {
             )}
           </span>
           <span className="min-w-0 truncate text-subtitle text-textprimary">{title}</span>
-          {eventId !== null && <ArrowRight2 size={18} className="shrink-0 text-textmuted" />}
+          {(eventId !== null || peerId !== null) && (
+            <ArrowRight2 size={18} className="shrink-0 text-textmuted" />
+          )}
         </button>
       </div>
 
@@ -549,25 +629,45 @@ export default function ChatThreadScreen() {
             </div>
           )}
 
+          {pendingAttachments.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {pendingAttachments.map((att) => (
+                <div key={att.id} className="flex items-center gap-2 rounded-md border border-border bg-neutralbg px-2 py-1.5 text-[12px]">
+                  <span className="max-w-[160px] truncate text-textprimary">{att.name}</span>
+                  <button type="button" className="text-textmuted hover:text-danger" onClick={() => setPendingAttachments((prev) => prev.filter((p) => p.id !== att.id))} aria-label={`Remove ${att.name}`}>×</button>
+                </div>
+              ))}
+            </div>
+          )}
           <div
-            className={`flex items-center gap-2 rounded-pill border bg-surface px-3.5 ${
+            className={`flex items-end gap-2 rounded-2xl border bg-surface px-3.5 ${
               focused ? 'border-primary outline outline-1 outline-primary' : 'border-border'
             }`}
           >
-            <input
+            <input ref={attachInputRef} type="file" multiple className="hidden" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" onChange={(e) => void pickAttachments(e.target.files)} />
+            <button type="button" aria-label="Attach files" title="Attach files" onClick={() => attachInputRef.current?.click()} className="mb-1.5 flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full text-textmuted hover:bg-primary-6 hover:text-primary">
+              {uploadingAtt ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /> : <Paperclip2 size={18} />}
+            </button>
+            <textarea
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                e.currentTarget.style.height = 'auto';
+                e.currentTarget.style.height = Math.min(e.currentTarget.scrollHeight, 160) + 'px';
+              }}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
                   void send();
                 }
               }}
               placeholder="Type a message..."
               aria-label="Message"
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-body text-textprimary outline-none placeholder:text-textmuted"
+              rows={1}
+              className="min-w-0 flex-1 resize-none bg-transparent py-3 text-body text-textprimary outline-none placeholder:text-textmuted"
+              style={{ maxHeight: 160 }}
             />
             <button
               type="button"
@@ -575,7 +675,7 @@ export default function ChatThreadScreen() {
               disabled={!canSend}
               aria-label="Send message"
               title="Send message"
-              className={`my-1 flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
+              className={`mb-1.5 flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
                 canSend || sending ? 'bg-primary' : 'bg-border'
               }`}
             >
@@ -635,6 +735,16 @@ export default function ChatThreadScreen() {
                 <Copy size={20} className="text-primary" />
                 Copy
               </button>
+              {uid === menuItem.message.senderId && !menuItem.message.deletedAt && (
+                <button
+                  type="button"
+                  onClick={() => void runMenuAction('delete')}
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-body font-semibold text-danger transition-colors duration-200 hover:bg-danger/5"
+                >
+                  <CloseCircle size={20} className="text-danger" />
+                  Delete message
+                </button>
+              )}
             </div>
           </div>
         </div>

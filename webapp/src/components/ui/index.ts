@@ -7,3 +7,4 @@ export * from './CoverMedia';
 export * from './PageBackdrop';
 export * from './Brand';
 export * from './EventCarousel';
+export * from './HeroCarousel';

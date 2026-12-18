@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { CloseSquare, Message, Send2, Trash } from 'iconsax-react';
 import { Avatar, Button, EmptyState, ErrorState, Input, Skeleton } from '../ui';
 import { useAuth } from '../../app/AuthProvider';
@@ -188,12 +189,14 @@ export function CommentsPanel({
               const mine = comment.authorId === uid;
               return (
                 <li key={comment.id} className="flex items-start gap-2.5">
-                  <Avatar name={name} url={author?.avatarUrl} size={32} />
+                  <Link to={`/u/${comment.authorId}`} className="shrink-0" aria-label={`View ${name}'s profile`}>
+                    <Avatar name={name} url={author?.avatarUrl} size={32} />
+                  </Link>
                   <div className={`min-w-0 flex-1 rounded-base px-3 py-2 ${bubble}`}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className={`min-w-0 truncate text-caption font-bold ${heading}`}>
+                      <Link to={`/u/${comment.authorId}`} className={`min-w-0 truncate text-caption font-bold ${heading} hover:underline`}>
                         {name}
-                      </span>
+                      </Link>
                       <span className={`shrink-0 text-caption ${muted}`}>
                         {relativeStamp(comment.createdAt)}
                       </span>
@@ -261,3 +264,4 @@ export function CommentsPanel({
     </section>
   );
 }
+

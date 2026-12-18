@@ -228,7 +228,7 @@ describe('feed polish — image galleries', () => {
     const scope = within(article);
 
     expect(scope.getByText('1 / 3')).toBeInTheDocument();
-    await userEvent.click(scope.getByRole('button', { name: 'Next image' }));
+    await userEvent.click(scope.getByRole('button', { name: 'Next media' }));
     expect(scope.getByText('2 / 3')).toBeInTheDocument();
     expect(scope.getByRole('img', { name: /\(2 of 3\)/ })).toBeInTheDocument();
 
@@ -262,7 +262,7 @@ describe('feed polish — image galleries', () => {
     expect(image).not.toBeNull();
     fireEvent.error(image as HTMLImageElement);
 
-    expect(await scope.findByText('This image could not be loaded.')).toBeInTheDocument();
+    expect(await scope.findByText('This media could not be loaded.')).toBeInTheDocument();
     await userEvent.click(scope.getByRole('button', { name: 'Retry' }));
     await waitFor(() =>
       expect(article.querySelector(`img[src="${src}"]`)).not.toBeNull(),

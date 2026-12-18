@@ -428,17 +428,26 @@ function coverFor(category: EventCategory, index: number): string {
   return effective[index % effective.length] ?? WALLPAPER_IMAGES[0];
 }
 
+function seedUsername(email: string): string {
+  const local = (email.split('@')[0] ?? 'user').toLowerCase().replace(/[^a-z0-9._]/g, '');
+  const cleaned = local.replace(/^[._]+|[._]+$/g, '');
+  return (cleaned.length >= 3 ? cleaned : `user${cleaned}`).slice(0, 24);
+}
+
 function seedUserRow(p: Person, roles: Role[], index: number, now: Date): Row {
   const avatar = SEED_AVATARS[index % SEED_AVATARS.length] ?? '/seed/images/social-party-group.webp';
   const banner = SEED_BANNERS[index % SEED_BANNERS.length] ?? avatar;
   const user = new User({
     uid: p.uid,
     name: p.name,
+    username: seedUsername(p.email),
     email: p.email,
     roles,
     bio: p.bio,
     avatarUrl: avatar,
     bannerUrl: banner,
+    profileVisibility: 'public',
+    messagePermission: 'everyone',
     createdAt: now,
   });
   return user.toMap();
@@ -603,36 +612,48 @@ function buildChatRows(meta: EventMeta[], now: Date): Row[] {
 }
 
 function buildNotificationRows(meta: EventMeta[], now: Date): Row[] {
-  const targets = [
+  const targets: Array<Row & { title: string; body: string; type: string }> = [
     {
       title: 'Booking Confirmed',
       body: `Your booking for "${meta[0].spec.title}" is confirmed.`,
       type: 'booking_confirmed',
-      targetId: meta[0].id,
+      targetType: 'booking',
+      targetId: 'bk-1',
+      bookingId: 'bk-1',
+      eventId: meta[0].id,
     },
     {
       title: 'New Follower',
       body: 'Esi Mensah started following you.',
       type: 'new_follower',
+      actorId: 'att-2',
+      targetType: 'user',
       targetId: 'att-2',
     },
     {
       title: 'Event Update',
       body: `Kwame Asante posted an update on "${meta[3].spec.title}".`,
       type: 'event_update',
+      actorId: 'org-1',
+      targetType: 'event',
       targetId: meta[3].id,
+      eventId: meta[3].id,
     },
     {
       title: 'Event Reminder',
       body: '"Garden Party & Networking Mixer" is happening in 5 days!',
       type: 'event_reminder',
+      targetType: 'event',
       targetId: meta[14].id,
+      eventId: meta[14].id,
     },
     {
       title: 'Waitlist Spot Available',
       body: 'A spot opened up for "Afrobeats Night with Sarkodie"!',
       type: 'waitlist_spot',
+      targetType: 'event',
       targetId: meta[39].id,
+      eventId: meta[39].id,
     },
   ];
   return targets.map((item, index) => ({
@@ -642,8 +663,16 @@ function buildNotificationRows(meta: EventMeta[], now: Date): Row[] {
     title: item.title,
     body: item.body,
     type: item.type,
+    targetType: item.targetType ?? null,
     targetId: item.targetId,
-    referenceId: item.targetId,
+    referenceId: item.referenceId ?? item.targetId,
+    actorId: item.actorId ?? null,
+    postId: item.postId ?? null,
+    commentId: item.commentId ?? null,
+    eventId: item.eventId ?? null,
+    bookingId: item.bookingId ?? null,
+    ticketId: item.ticketId ?? null,
+    conversationId: item.conversationId ?? null,
     read: index > 1,
     createdAt: new Date(now.getTime() - index * HOUR_MS).toISOString(),
   }));

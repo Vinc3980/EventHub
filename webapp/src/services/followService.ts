@@ -85,6 +85,7 @@ export class FollowService {
       body: `${followerName} started following you.`,
       type: 'new_follower',
       targetId: followerId,
+      actorId: followerId,
     });
 
     return true;
@@ -235,6 +236,7 @@ export class FollowService {
     body: string;
     type: string;
     targetId: string;
+    actorId?: string;
   }): Promise<void> {
     const notificationId = id('ntf');
     const notification = new Notification({
@@ -244,6 +246,9 @@ export class FollowService {
       title: params.title,
       body: params.body,
       referenceId: params.targetId,
+      actorId: params.actorId,
+      targetType: 'user',
+      targetId: params.targetId,
       createdAt: new Date(),
     });
     await db.notifications.put({ ...notification.toMap(), id: notificationId });

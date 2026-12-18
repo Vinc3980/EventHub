@@ -12,6 +12,7 @@ import {
 } from '../models';
 import { InvalidCodeException } from './discountService';
 import { WaitlistService } from './waitlistService';
+import { notificationService } from './notificationService';
 
 async function readDoc(
   table: Table<Record<string, unknown>, string>,
@@ -81,7 +82,10 @@ async function scheduleEventReminder(params: {
       title: `Upcoming: ${eventTitle}`,
       body,
       type: 'event_reminder',
+      targetType: 'event',
       targetId: eventId,
+      eventId,
+      bookingId,
       referenceId: bookingId,
       read: false,
       createdAt: nowIso(),
@@ -222,6 +226,24 @@ export class RegistrationService {
     });
 
     cancelReminder(bookingId);
+
+    const bookingUserId =
+      typeof bookingData['userId'] === 'string' ? bookingData['userId'] : '';
+    if (bookingUserId.length > 0 && (await db.users.get(bookingUserId)) != null) {
+      const event = await readDoc(db.events, eventId);
+      const eventTitle = (event?.['title'] as string) ?? 'your event';
+      await notificationService.saveLocal({
+        uid: bookingUserId,
+        type: 'booking_cancelled',
+        title: 'Booking cancelled',
+        body: `Your booking for ${eventTitle} has been cancelled.`,
+        targetType: 'booking',
+        targetId: bookingId,
+        bookingId,
+        eventId,
+        referenceId: bookingId,
+      });
+    }
 
     if (eventId.length > 0) {
       const waitlistService = new WaitlistService();
@@ -690,6 +712,20 @@ export class RegistrationService {
     await this._joinChat(eventId, userId, (event?.['ownerId'] as string) ?? null);
 
     if (event != null) {
+      if ((await db.users.get(userId)) != null) {
+        const eventTitle = (event['title'] as string) ?? 'Event';
+        await notificationService.saveLocal({
+          uid: userId,
+          type: 'booking_confirmed',
+          title: 'Booking confirmed',
+          body: `Your booking for ${eventTitle} is confirmed.`,
+          targetType: 'booking',
+          targetId: bookingId,
+          bookingId,
+          eventId,
+          referenceId: bookingId,
+        });
+      }
       void scheduleEventReminder({
         bookingId,
         eventId,
@@ -1066,6 +1102,20 @@ export class RegistrationService {
     if (confirmed) {
       const event = await readDoc(db.events, confirmedEventId);
       await this._joinChat(confirmedEventId, confirmedUserId, (event?.['ownerId'] as string) ?? null);
+      if (event != null && (await db.users.get(confirmedUserId)) != null) {
+        const eventTitle = (event['title'] as string) ?? 'Event';
+        await notificationService.saveLocal({
+          uid: confirmedUserId,
+          type: 'booking_confirmed',
+          title: 'Booking confirmed',
+          body: `Your booking for ${eventTitle} is confirmed.`,
+          targetType: 'booking',
+          targetId: bookingId,
+          bookingId,
+          eventId: confirmedEventId,
+          referenceId: bookingId,
+        });
+      }
       if (event != null) {
         void scheduleEventReminder({
           bookingId,

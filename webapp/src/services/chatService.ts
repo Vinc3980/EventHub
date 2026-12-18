@@ -3,6 +3,8 @@ import { MESSAGE_DELAY_MS } from '../lib/constants';
 import { id, nowIso } from '../lib/ids';
 import { db } from '../db/db';
 import { Chat, Message } from '../models';
+import { canMessage } from './socialAccess';
+import { notificationService } from './notificationService';
 
 type Row = Record<string, unknown>;
 
@@ -34,6 +36,10 @@ const membersOf = (row: Row): string[] => {
   if (organizerId !== '') members.add(organizerId);
   return [...members];
 };
+
+export function chatTypeOf(row: Row): 'direct' | 'group' {
+  return row.type === 'direct' ? 'direct' : 'group';
+}
 
 export class ChatService {
   async findChatForEvent(eventId: string): Promise<string | null> {
@@ -95,6 +101,58 @@ export class ChatService {
       mutedBy: [],
     });
     return chatId;
+  }
+
+  /**
+   * Finds (or creates) the single direct conversation between two accounts.
+   * Enforces message permissions, blocking and suspension. Reuses any existing
+   * direct chat between the same pair so duplicate threads never accumulate.
+   */
+  async ensureDirectChat(me: string, target: string): Promise<string> {
+    if (!me || !target || me === target) {
+      throw new Error('You cannot message this account.');
+    }
+    if (!(await canMessage(me, target))) {
+      throw new Error('You cannot message this account.');
+    }
+    const rows = await db.chats.toArray();
+    for (const row of rows) {
+      if (chatTypeOf(row) !== 'direct') continue;
+      const members = membersOf(row);
+      if (members.length === 2 && members.includes(me) && members.includes(target)) {
+        return rowId(row);
+      }
+    }
+    const sorted = [me, target].sort();
+    const chatId = `chat_direct_${sorted.join('_')}`;
+    const existing = await db.chats.get(chatId);
+    if (existing) return chatId;
+    const chat = new Chat({
+      id: chatId,
+      eventId: '',
+      organizerId: me,
+      attendeeIds: [target],
+      lastMessage: '',
+      lastMessageAt: new Date(),
+      unreadCounts: {},
+    });
+    await db.chats.put({
+      ...chat.toMap(),
+      id: chatId,
+      type: 'direct',
+      memberIds: [me, target],
+      createdBy: me,
+      readOnly: false,
+      lastReadAt: {},
+      mutedBy: [],
+    });
+    return chatId;
+  }
+
+  async directPeerIdForChat(chatId: string, userId: string): Promise<string | null> {
+    const chat = await db.chats.get(chatId);
+    if (!chat || chatTypeOf(chat) !== 'direct') return null;
+    return membersOf(chat).find((member) => member !== userId) ?? null;
   }
 
   chatsForUser(userId: string): Observable<Chat[]> {
@@ -245,16 +303,15 @@ export class ChatService {
 
   async sendMessage(chatId: string, message: Message): Promise<void> {
     const messageId = id('msg');
+    const preview = this.previewText(message);
     await db.messages.put({
       ...message.toMap(),
       id: messageId,
       chatId,
       status: 'sending',
     });
-    // SIMULATED
-    setTimeout(() => {
-      void db.messages.update(messageId, { status: 'sent' });
-    }, MESSAGE_DELAY_MS);
+    // SIMULATED delivery progression for local-first demo.
+    setTimeout(() => { void db.messages.update(messageId, { status: 'sent' }); }, MESSAGE_DELAY_MS);
     const chat = await this.getChat(chatId);
     if (chat === null) return;
     const unreadCounts = asCountMap(chat.unreadCounts);
@@ -265,10 +322,77 @@ export class ChatService {
     }
     await db.chats.put({
       ...chat,
-      lastMessage: message.text,
+      lastMessage: preview,
       lastMessageAt: message.timestamp.toISOString(),
       unreadCounts,
     });
+
+    const sender = await db.users.get(message.senderId);
+    const senderName =
+      sender && isString(sender.name) && sender.name.trim().length > 0
+        ? sender.name.trim()
+        : 'Someone';
+    let chatTitle = '';
+    if (chatTypeOf(chat) === 'direct') {
+      chatTitle = senderName;
+    } else if (isString(chat.eventId) && chat.eventId.length > 0) {
+      const event = await db.events.get(chat.eventId);
+      chatTitle = isString(event?.title) ? event.title : 'Event chat';
+    } else {
+      chatTitle = 'New message';
+    }
+    const excerpt = preview.length > 120 ? `${preview.slice(0, 120)}...` : preview;
+    for (const member of membersOf(chat)) {
+      if (member === message.senderId) continue;
+      if (member === '') continue;
+      const recipient = await db.users.get(member);
+      if (!recipient) continue;
+      if (recipient.messageNotifsEnabled === false) continue;
+      await notificationService.saveLocal({
+        uid: member,
+        type: 'new_chat_message',
+        title:
+          chatTypeOf(chat) === 'direct'
+            ? `New message from ${senderName}`
+            : `New message in ${chatTitle}`,
+        body: excerpt,
+        actorId: message.senderId,
+        targetType: 'conversation',
+        targetId: chatId,
+        conversationId: chatId,
+        referenceId: chatId,
+      });
+    }
+  }
+
+  previewText(message: Pick<Message, 'text' | 'attachments' | 'deletedAt'>): string {
+    if (message.deletedAt) return 'Message deleted';
+    const text = (message.text ?? '').trim();
+    if (text) return text;
+    const atts = message.attachments ?? [];
+    if (atts.length === 0) return '';
+    if (atts.length === 1) {
+      const a = atts[0];
+      if (a.kind === 'image') return 'Photo';
+      if (a.kind === 'video') return 'Video';
+      return a.name || 'Document';
+    }
+    return `${atts.length} attachments`;
+  }
+
+  async editMessage(messageId: string, senderId: string, text: string): Promise<void> {
+    const row = await db.messages.get(messageId);
+    if (!row || row.senderId !== senderId) throw new Error('You can only edit your own messages.');
+    if (row.deletedAt) throw new Error('This message has been deleted.');
+    const trimmed = text.trim();
+    if (!trimmed) throw new Error('Message cannot be empty.');
+    await db.messages.put({ ...row, text: trimmed, editedAt: new Date().toISOString() });
+  }
+
+  async deleteMessage(messageId: string, senderId: string): Promise<void> {
+    const row = await db.messages.get(messageId);
+    if (!row || row.senderId !== senderId) throw new Error('You can only delete your own messages.');
+    await db.messages.put({ ...row, text: '', attachments: [], deletedAt: new Date().toISOString(), editedAt: null });
   }
 
   messagesForChat(chatId: string): Observable<Message[]> {

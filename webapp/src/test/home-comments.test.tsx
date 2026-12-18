@@ -177,7 +177,7 @@ describe('home comments rail collapse (wide layout)', () => {
     expect(await panel.findByText(longComment)).toBeInTheDocument();
     expect(panel.getByRole('heading', { name: /^Comments \(1\)/ })).toBeInTheDocument();
     expect(panel.queryByText('No comments yet.')).not.toBeInTheDocument();
-    expect(panel.getByLabelText('Write a comment')).toHaveValue('');
+    await waitFor(() => expect(panel.getByLabelText('Write a comment')).toHaveValue(''));
     await waitFor(() =>
       expect(emptyButton).toHaveAttribute('aria-label', 'View comments, 1 comment'),
     );

@@ -9,7 +9,16 @@ import { parseDate } from './core';
 // Message / Chat
 // ---------------------------------------------------------------------------
 
-export type MessageStatus = 'sending' | 'sent' | 'read' | 'failed';
+export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
+
+export interface MessageAttachment {
+  id: string;
+  name: string;
+  url: string; // data URL / object URL stored locally
+  kind: 'image' | 'video' | 'document';
+  mime: string;
+  size: number;
+}
 
 export class Message {
   id: string;
@@ -19,6 +28,11 @@ export class Message {
   timestamp: Date;
   status: MessageStatus;
   clientId?: string;
+  attachments: MessageAttachment[];
+  replyToMessageId?: string;
+  replyToPreview?: string;
+  editedAt?: Date;
+  deletedAt?: Date;
 
   constructor(
     init: Partial<Message> & { id: string; chatId: string; senderId: string; text: string },
@@ -30,9 +44,25 @@ export class Message {
     this.timestamp = init.timestamp ?? new Date();
     this.status = init.status ?? 'sent';
     this.clientId = init.clientId;
+    this.attachments = Array.isArray(init.attachments) ? init.attachments.filter((a) => a && typeof a.url === 'string' && a.url.length > 0) : [];
+    this.replyToMessageId = init.replyToMessageId;
+    this.replyToPreview = init.replyToPreview;
+    this.editedAt = init.editedAt;
+    this.deletedAt = init.deletedAt;
   }
 
   static fromMap(id: string, map: Record<string, unknown>): Message {
+    const rawAtt = Array.isArray(map.attachments) ? (map.attachments as Array<Record<string, unknown>>) : [];
+    const attachments: MessageAttachment[] = rawAtt
+      .filter((a) => a && typeof a.url === 'string')
+      .map((a) => ({
+        id: String(a.id ?? ''),
+        name: String(a.name ?? 'Attachment'),
+        url: String(a.url ?? ''),
+        kind: a.kind === 'video' ? 'video' : a.kind === 'image' ? 'image' : 'document',
+        mime: String(a.mime ?? ''),
+        size: Number(a.size ?? 0),
+      }));
     return new Message({
       id,
       chatId: (map.chatId as string) ?? '',
@@ -41,6 +71,11 @@ export class Message {
       timestamp: parseDate(map.timestamp) ?? new Date(0),
       status: ((map.status as string) ?? 'sent') as MessageStatus,
       clientId: (map.clientId as string) ?? undefined,
+      attachments,
+      replyToMessageId: (map.replyToMessageId as string) ?? undefined,
+      replyToPreview: (map.replyToPreview as string) ?? undefined,
+      editedAt: parseDate(map.editedAt) ?? undefined,
+      deletedAt: parseDate(map.deletedAt) ?? undefined,
     });
   }
 
@@ -52,6 +87,11 @@ export class Message {
       timestamp: this.timestamp.toISOString(),
       status: this.status,
       clientId: this.clientId ?? null,
+      attachments: this.attachments,
+      replyToMessageId: this.replyToMessageId ?? null,
+      replyToPreview: this.replyToPreview ?? null,
+      editedAt: this.editedAt ? this.editedAt.toISOString() : null,
+      deletedAt: this.deletedAt ? this.deletedAt.toISOString() : null,
     };
   }
 }
@@ -124,11 +164,14 @@ export interface PostComment {
   createdAt: string; // ISO
 }
 
+export type PostVisibility = 'public' | 'followers' | 'private';
+
 export class Post {
   id: string;
   authorId: string;
   eventId?: string;
   text: string;
+  visibility: PostVisibility;
   /** Primary media URL (first gallery item) — kept for older callers. */
   mediaUrl: string;
   /**
@@ -137,6 +180,8 @@ export class Post {
    * swipeable stage with a counter and lightbox.
    */
   mediaUrls: string[];
+  /** Ordered media items for mixed image/video posts. */
+  mediaItems: Array<{ url: string; kind: 'image' | 'video' }>;
   isVideo: boolean;
   timestamp: Date;
   likeIds: string[];
@@ -148,16 +193,28 @@ export class Post {
     this.authorId = init.authorId;
     this.eventId = init.eventId;
     this.text = init.text;
+    this.visibility = init.visibility === 'followers' || init.visibility === 'private' ? init.visibility : 'public';
+    const normalizedItems = Array.isArray(init.mediaItems)
+      ? init.mediaItems
+          .filter((item) => item && typeof item.url === 'string' && item.url.length > 0)
+          .map((item) => ({ url: item.url, kind: item.kind === 'video' ? 'video' as const : 'image' as const }))
+      : undefined;
     this.mediaUrls = init.mediaUrls
       ? init.mediaUrls.filter((url) => url.length > 0)
       : init.mediaUrl && init.mediaUrl.length > 0
         ? [init.mediaUrl]
         : [];
+    this.mediaItems = normalizedItems && normalizedItems.length > 0
+      ? normalizedItems
+      : this.mediaUrls.map((url) => ({ url, kind: (init.isVideo ? 'video' : 'image') as 'image' | 'video' }));
     // `mediaUrl` always mirrors the first gallery item so callers that only
     // read the primary URL (cards, search, legacy rows) keep working.
     this.mediaUrl =
-      init.mediaUrl && init.mediaUrl.length > 0 ? init.mediaUrl : (this.mediaUrls[0] ?? '');
-    this.isVideo = init.isVideo ?? false;
+      init.mediaUrl && init.mediaUrl.length > 0 ? init.mediaUrl : (this.mediaItems[0]?.url ?? this.mediaUrls[0] ?? '');
+    if (!init.mediaUrls || init.mediaUrls.length === 0) {
+      this.mediaUrls = this.mediaItems.map((item) => item.url);
+    }
+    this.isVideo = init.isVideo ?? this.mediaItems.some((item) => item.kind === 'video');
     this.timestamp = init.timestamp ?? new Date();
     this.likeIds = init.likeIds ?? [];
     this.comments = init.comments ?? [];
@@ -171,13 +228,23 @@ export class Post {
     const storedMedia = Array.isArray(map.mediaUrls)
       ? (map.mediaUrls as string[]).filter((url) => typeof url === 'string' && url.length > 0)
       : undefined;
+    const storedItems = Array.isArray(map.mediaItems)
+      ? (map.mediaItems as Array<Record<string, unknown>>)
+          .filter((item) => item && typeof item.url === 'string' && String(item.url).length > 0)
+          .map((item) => ({ url: String(item.url), kind: item.kind === 'video' ? 'video' as const : 'image' as const }))
+      : undefined;
     return new Post({
       id,
       authorId: (map.authorId as string) ?? '',
       eventId: (map.eventId as string) ?? undefined,
       text: (map.text as string) ?? '',
+      visibility:
+        map.visibility === 'followers' || map.visibility === 'private'
+          ? map.visibility
+          : 'public',
       mediaUrl: (map.mediaUrl as string) ?? '',
       mediaUrls: storedMedia,
+      mediaItems: storedItems,
       isVideo: map.isVideo === true,
       timestamp: parseDate(map.timestamp) ?? new Date(0),
       likeIds: (map.likeIds as string[]) ?? [],
@@ -194,8 +261,10 @@ export class Post {
       authorId: this.authorId,
       eventId: this.eventId ?? null,
       text: this.text,
+      visibility: this.visibility,
       mediaUrl: this.mediaUrl,
       mediaUrls: this.mediaUrls,
+      mediaItems: this.mediaItems,
       isVideo: this.isVideo,
       timestamp: this.timestamp.toISOString(),
       likeIds: this.likeIds,
@@ -369,12 +438,37 @@ export class Follow {
 // ---------------------------------------------------------------------------
 
 export type NotificationType =
-  | 'event_reminder'
+  | 'post_like'
+  | 'new_comment'
+  | 'new_follower'
   | 'new_follow'
+  | 'event_invitation'
+  | 'event_update'
+  | 'event_reminder'
+  | 'booking_confirmed'
+  | 'booking_cancelled'
+  | 'ticket_update'
   | 'order_update'
-  | 'moderation'
+  | 'refund_approved'
+  | 'refund_denied'
+  | 'waitlist_spot'
+  | 'waitlist_spot_available'
+  | 'new_chat_message'
   | 'message'
+  | 'sms_thank_you'
+  | 'event_post'
+  | 'moderation'
   | 'review';
+
+export type NotificationTargetType =
+  | 'post'
+  | 'comment'
+  | 'user'
+  | 'event'
+  | 'booking'
+  | 'ticket'
+  | 'conversation'
+  | 'none';
 
 export class Notification {
   id: string;
@@ -385,6 +479,15 @@ export class Notification {
   referenceId?: string;
   deepLink?: string;
   read: boolean;
+  actorId?: string;
+  targetType?: NotificationTargetType;
+  targetId?: string;
+  postId?: string;
+  commentId?: string;
+  eventId?: string;
+  bookingId?: string;
+  ticketId?: string;
+  conversationId?: string;
   createdAt: Date;
 
   constructor(init: {
@@ -396,6 +499,16 @@ export class Notification {
     createdAt: Date;
     referenceId?: string;
     deepLink?: string;
+    read?: boolean;
+    actorId?: string;
+    targetType?: NotificationTargetType;
+    targetId?: string;
+    postId?: string;
+    commentId?: string;
+    eventId?: string;
+    bookingId?: string;
+    ticketId?: string;
+    conversationId?: string;
   }) {
     this.id = init.id;
     this.userId = init.userId;
@@ -404,12 +517,21 @@ export class Notification {
     this.body = init.body;
     this.referenceId = init.referenceId;
     this.deepLink = init.deepLink;
-    this.read = false;
+    this.read = init.read === true;
+    this.actorId = init.actorId;
+    this.targetType = init.targetType;
+    this.targetId = init.targetId;
+    this.postId = init.postId;
+    this.commentId = init.commentId;
+    this.eventId = init.eventId;
+    this.bookingId = init.bookingId;
+    this.ticketId = init.ticketId;
+    this.conversationId = init.conversationId;
     this.createdAt = init.createdAt;
   }
 
   static fromMap(id: string, map: Record<string, unknown>): Notification {
-    const n = new Notification({
+    return new Notification({
       id,
       userId: (map.userId as string) ?? '',
       type: ((map.type as string) ?? 'order_update') as NotificationType,
@@ -417,10 +539,18 @@ export class Notification {
       body: (map.body as string) ?? '',
       referenceId: (map.referenceId as string) ?? undefined,
       deepLink: (map.deepLink as string) ?? undefined,
+      read: map.read === true,
+      actorId: (map.actorId as string) ?? undefined,
+      targetType: (map.targetType as NotificationTargetType) ?? undefined,
+      targetId: (map.targetId as string) ?? undefined,
+      postId: (map.postId as string) ?? undefined,
+      commentId: (map.commentId as string) ?? undefined,
+      eventId: (map.eventId as string) ?? undefined,
+      bookingId: (map.bookingId as string) ?? undefined,
+      ticketId: (map.ticketId as string) ?? undefined,
+      conversationId: (map.conversationId as string) ?? undefined,
       createdAt: parseDate(map.createdAt) ?? new Date(0),
     });
-    n.read = map.read === true;
-    return n;
   }
 
   toMap(): Record<string, unknown> {
@@ -432,6 +562,15 @@ export class Notification {
       referenceId: this.referenceId ?? null,
       deepLink: this.deepLink ?? null,
       read: this.read,
+      actorId: this.actorId ?? null,
+      targetType: this.targetType ?? null,
+      targetId: this.targetId ?? null,
+      postId: this.postId ?? null,
+      commentId: this.commentId ?? null,
+      eventId: this.eventId ?? null,
+      bookingId: this.bookingId ?? null,
+      ticketId: this.ticketId ?? null,
+      conversationId: this.conversationId ?? null,
       createdAt: this.createdAt.toISOString(),
     };
   }

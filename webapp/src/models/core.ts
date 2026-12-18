@@ -26,15 +26,24 @@ export function toIso(value: Date | null | undefined): string | undefined {
 /** Merged membership: everyone is a `user`, admins are `admin`. */
 export type Role = 'user' | 'admin';
 
+/** Who can see a profile's posts and follower-only information. */
+export type ProfileVisibility = 'public' | 'followers';
+/** Who is allowed to start a direct conversation with this account. */
+export type MessagePermission = 'everyone' | 'followers' | 'nobody';
+
 export class User {
   uid: string;
   name: string;
+  /** Public handle shown on profiles (without the leading @). */
+  username: string;
   phone: string;
   email: string;
   roles: Role[];
   bio: string;
   avatarUrl: string;
   bannerUrl: string;
+  profileVisibility: ProfileVisibility;
+  messagePermission: MessagePermission;
   followers: number;
   following: number;
   createdAt: Date;
@@ -62,12 +71,19 @@ export class User {
   constructor(init: Partial<User> & { uid: string; createdAt: Date }) {
     this.uid = init.uid;
     this.name = init.name ?? '';
+    this.username = init.username ?? '';
     this.phone = init.phone ?? '';
     this.email = init.email ?? '';
     this.roles = init.roles ?? [];
     this.bio = init.bio ?? '';
     this.avatarUrl = init.avatarUrl ?? '';
     this.bannerUrl = init.bannerUrl ?? '';
+    this.profileVisibility =
+      init.profileVisibility === 'followers' ? 'followers' : 'public';
+    this.messagePermission =
+      init.messagePermission === 'followers' || init.messagePermission === 'nobody'
+        ? init.messagePermission
+        : 'everyone';
     this.followers = init.followers ?? 0;
     this.following = init.following ?? 0;
     this.createdAt = init.createdAt;
@@ -97,12 +113,19 @@ export class User {
     return new User({
       uid: (map.uid as string) ?? id,
       name: (map.name as string) ?? '',
+      username: (map.username as string) ?? '',
       phone: (map.phone as string) ?? '',
       email: (map.email as string) ?? '',
       roles: ((map.roles as string[]) ?? []) as Role[],
       bio: (map.bio as string) ?? '',
       avatarUrl: (map.avatarUrl as string) ?? '',
       bannerUrl: (map.bannerUrl as string) ?? '',
+      profileVisibility:
+        map.profileVisibility === 'followers' ? 'followers' : 'public',
+      messagePermission:
+        map.messagePermission === 'followers' || map.messagePermission === 'nobody'
+          ? map.messagePermission
+          : 'everyone',
       followers: Number(map.followers ?? 0),
       following: Number(map.following ?? 0),
       createdAt: parseDate(map.createdAt) ?? new Date(0),
@@ -129,12 +152,15 @@ export class User {
     return {
       uid: this.uid,
       name: this.name,
+      username: this.username,
       phone: this.phone,
       email: this.email,
       roles: this.roles,
       bio: this.bio,
       avatarUrl: this.avatarUrl,
       bannerUrl: this.bannerUrl,
+      profileVisibility: this.profileVisibility,
+      messagePermission: this.messagePermission,
       followers: this.followers,
       following: this.following,
       createdAt: this.createdAt.toISOString(),

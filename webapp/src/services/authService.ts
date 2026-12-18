@@ -85,24 +85,62 @@ export class AuthService {
    */
   private async ensureUserRow(uid: string, email: string): Promise<void> {
     const existing = await db.users.get(uid);
-    if (existing) return;
-    await db.users.put(AuthService.blankUserRow(uid, email));
+    if (existing) {
+      if (typeof existing.username !== 'string' || existing.username.trim() === '') {
+        const username = await this.uniqueUsername(email, uid);
+        await db.users.put({ ...existing, username });
+      }
+      return;
+    }
+    const username = await this.uniqueUsername(email, uid);
+    await db.users.put(AuthService.blankUserRow(uid, email, username));
   }
 
-  private static blankUserRow(uid: string, email: string): Record<string, unknown> {
+  /** Generates a public handle from an email local-part, uniquified across rows. */
+  async uniqueUsername(email: string, uid: string): Promise<string> {
+    let base = (email.split('@')[0] ?? 'guest').toLowerCase().replace(/[^a-z0-9._]/g, '');
+    base = base.replace(/^[._]+|[._]+$/g, '');
+    if (base.length < 3) base = `user${base}`;
+    base = base.slice(0, 20);
+    const rows = await db.users.toArray();
+    const taken = new Set(
+      rows
+        .filter((row) => String(row.uid ?? '') !== uid)
+        .map((row) => String(row.username ?? '').toLowerCase())
+        .filter((value) => value.length > 0),
+    );
+    let candidate = base;
+    let suffix = 1;
+    while (taken.has(candidate)) {
+      candidate = `${base}${suffix}`;
+      suffix += 1;
+    }
+    return candidate;
+  }
+
+  private static blankUserRow(
+    uid: string,
+    email: string,
+    username = '',
+  ): Record<string, unknown> {
     const local = email.split('@')[0] ?? 'Guest';
     return {
       uid,
       name: local,
+      username,
       phone: '',
       email,
       roles: ['user'],
       bio: '',
       avatarUrl: '',
       bannerUrl: '',
+      profileVisibility: 'public',
+      messagePermission: 'everyone',
       followers: 0,
       following: 0,
       savedEventIds: [],
+      savedPostIds: [],
+      hiddenPostIds: [],
       remindersEnabled: true,
       messageNotifsEnabled: true,
       followerNotifsEnabled: true,
@@ -127,12 +165,17 @@ export class AuthService {
     if (existing) {
       const existingRoles = (existing.roles as string[]) ?? [];
       const mergedRoles = Array.from(new Set([...existingRoles, ...roles]));
-      await db.users.put({ ...existing, name, roles: mergedRoles });
+      const patch: Record<string, unknown> = { ...existing, name, roles: mergedRoles };
+      if (typeof existing.username !== 'string' || existing.username.trim() === '') {
+        patch.username = await this.uniqueUsername(String(existing.email ?? ''), uid);
+      }
+      await db.users.put(patch);
       return;
     }
     const authRow = await db.auth.get(uid);
+    const email = authRow?.email ?? '';
     await db.users.put({
-      ...AuthService.blankUserRow(uid, authRow?.email ?? ''),
+      ...AuthService.blankUserRow(uid, email, await this.uniqueUsername(email, uid)),
       name,
       roles: Array.from(new Set(['user', ...roles])),
     });
@@ -194,9 +237,13 @@ export class AuthService {
   async updateProfile({
     uid,
     name,
+    username,
     phone,
     bio,
     avatarUrl,
+    bannerUrl,
+    profileVisibility,
+    messagePermission,
     ghanaCardNumber,
     residentialAddress,
     digitalAddress,
@@ -204,9 +251,13 @@ export class AuthService {
   }: {
     uid: string;
     name?: string;
+    username?: string;
     phone?: string;
     bio?: string;
     avatarUrl?: string;
+    bannerUrl?: string;
+    profileVisibility?: 'public' | 'followers';
+    messagePermission?: 'everyone' | 'followers' | 'nobody';
     ghanaCardNumber?: string;
     residentialAddress?: string;
     digitalAddress?: string;
@@ -216,9 +267,39 @@ export class AuthService {
     if (!existing) return;
     const data: Record<string, unknown> = { ...existing };
     if (name !== undefined) data.name = name;
+    if (username !== undefined) {
+      const clean = username.trim().replace(/^@/, '').toLowerCase();
+      if (!/^[a-z0-9._]{3,24}$/.test(clean)) {
+        throw new AuthException(
+          'invalid-username',
+          'Username must be 3-24 characters using letters, numbers, dots or underscores.',
+        );
+      }
+      const rows = await db.users.toArray();
+      const taken = rows.some(
+        (row) =>
+          String(row.uid ?? '') !== uid &&
+          String(row.username ?? '').toLowerCase() === clean,
+      );
+      if (taken) {
+        throw new AuthException('username-taken', 'That username is already taken.');
+      }
+      data.username = clean;
+    }
     if (phone !== undefined) data.phone = phone;
     if (bio !== undefined) data.bio = bio;
     if (avatarUrl !== undefined) data.avatarUrl = avatarUrl;
+    if (bannerUrl !== undefined) data.bannerUrl = bannerUrl;
+    if (profileVisibility === 'public' || profileVisibility === 'followers') {
+      data.profileVisibility = profileVisibility;
+    }
+    if (
+      messagePermission === 'everyone' ||
+      messagePermission === 'followers' ||
+      messagePermission === 'nobody'
+    ) {
+      data.messagePermission = messagePermission;
+    }
     if (ghanaCardNumber !== undefined) data.ghanaCardNumber = ghanaCardNumber.trim();
     if (residentialAddress !== undefined) data.residentialAddress = residentialAddress.trim();
     if (digitalAddress !== undefined) data.digitalAddress = digitalAddress.trim();

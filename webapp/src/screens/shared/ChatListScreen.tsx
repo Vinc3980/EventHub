@@ -55,7 +55,19 @@ function listTimeLabel(value: Date): string {
 function previewFor(meta: ChatMeta | undefined, uid: string): string {
   const last = meta?.lastMessage;
   if (!last) return 'No messages yet';
-  const body = last.text === '' ? 'Photo' : last.text;
+  if (last.deletedAt) return 'Message deleted';
+  let body = (last.text ?? '').trim();
+  if (!body) {
+    const atts = Array.isArray(last.attachments) ? last.attachments : [];
+    if (atts.length === 1) {
+      const k = atts[0]?.kind;
+      body = k === 'image' ? 'Photo' : k === 'video' ? 'Video' : (atts[0]?.name || 'Document');
+    } else if (atts.length > 1) {
+      body = `${atts.length} attachments`;
+    } else {
+      body = 'Message';
+    }
+  }
   if (last.senderId === uid) return `You: ${body}`;
   return `${meta?.senderName ?? ''}: ${body}`;
 }

@@ -1,6 +1,64 @@
+import { db } from '../db/db';
+import { notificationService } from './notificationService';
+
 export class InvitationService {
-  async notifyFollowers(eventId: string): Promise<void> {
-    void eventId;
+  /**
+   * Writes structured `event_invitation` notifications for an event's
+   * followers (or an explicit recipient list) without duplicating recipients.
+   */
+  async notifyFollowers(
+    eventId: string,
+    opts: {
+      actorId?: string;
+      recipientIds?: string[];
+      message?: string;
+    } = {},
+  ): Promise<number> {
+    const event = await db.events.get(eventId);
+    if (!event) return 0;
+    const eventTitle = typeof event.title === 'string' && event.title.trim().length > 0
+      ? event.title
+      : 'Event';
+    const actorId =
+      opts.actorId ?? (typeof event.ownerId === 'string' ? event.ownerId : '');
+    let recipients: string[];
+    if (opts.recipientIds) {
+      recipients = opts.recipientIds;
+    } else {
+      recipients = [];
+      if (actorId.length > 0) {
+        const follows = await db.follows.toArray();
+        for (const row of follows) {
+          if (row.followingId === actorId && typeof row.followerId === 'string') {
+            recipients.push(row.followerId);
+          }
+        }
+      }
+    }
+    const unique = [...new Set(recipients.filter((id) => id && id !== actorId))];
+    const body =
+      opts.message && opts.message.trim().length > 0
+        ? opts.message.trim()
+        : `You're invited to ${eventTitle}.`;
+    let sent = 0;
+    for (const uid of unique) {
+      const user = await db.users.get(uid);
+      if (!user) continue;
+      if (user.followerNotifsEnabled === false) continue;
+      await notificationService.saveLocal({
+        uid,
+        type: 'event_invitation',
+        title: `You're invited: ${eventTitle}`,
+        body,
+        actorId: actorId || undefined,
+        targetType: 'event',
+        targetId: eventId,
+        eventId,
+        referenceId: eventId,
+      });
+      sent++;
+    }
+    return sent;
   }
 
   async sendBulkSmsInvites(params: {

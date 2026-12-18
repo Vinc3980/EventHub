@@ -1,39 +1,20 @@
-/**
+﻿/**
  * Notification bell + dropdown (latest five, then "View all"). Unread count
  * comes from the live notifications stream; marking read happens on click,
- * right before navigating to the referenced screen.
+ * before navigating to the resolved destination.
  */
 import { useCallback, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight2, NotificationBing } from 'iconsax-react';
 import { useAuth } from '../../app/AuthProvider';
+import { useToast } from '../../app/ToastProvider';
 import { useNotifications } from '../../components/SocialData';
 import { CountBadge } from '../../components/ui';
-import { notificationService } from '../../services/notificationService';
+import { notificationService, NOTIFICATION_UNAVAILABLE_MESSAGE } from '../../services/notificationService';
 import { DropdownPanel, useDismissOnOutside, useEscape } from './Dropdown';
 import type { Notification } from '../../models';
 
 const MAX_ITEMS = 5;
-
-/** Map a stored notification onto a real route (the model's `deepLink` wins). */
-function routeFor(item: Notification): string {
-  const ref = item.referenceId ?? '';
-  if (item.deepLink && item.deepLink.trim().length > 0) return item.deepLink;
-  switch (item.type) {
-    case 'new_follow':
-      return ref ? `/u/${ref}` : '/notifications';
-    case 'order_update':
-      return ref ? `/booking/${ref}` : '/notifications';
-    case 'message':
-      return ref ? `/chats/${ref}` : '/chats';
-    case 'event_reminder':
-      return ref ? `/event/${ref}` : '/explore';
-    case 'moderation':
-    case 'review':
-    default:
-      return '/notifications';
-  }
-}
 
 function timeLabel(value: Date): string {
   const diff = Date.now() - value.getTime();
@@ -48,11 +29,13 @@ function timeLabel(value: Date): string {
 export function NotificationBell() {
   const { uid } = useAuth();
   const navigate = useNavigate();
+  const { error: showError } = useToast();
   const panelId = useId();
   const labelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data } = useNotifications(uid);
   const all = data ?? [];
@@ -63,10 +46,24 @@ export function NotificationBell() {
   useDismissOnOutside(open, [triggerRef, panelRef], close);
   useEscape(open, close);
 
-  const onItemClick = (item: Notification) => {
-    if (!item.read) void notificationService.markRead(item.id);
-    close();
-    navigate(routeFor(item));
+  const onItemClick = async (item: Notification) => {
+    if (busyId) return;
+    setBusyId(item.id);
+    try {
+      if (!item.read) await notificationService.markRead(item.id);
+      const destination = await notificationService.resolveDestination(item, uid);
+      close();
+      if (!destination.available) {
+        showError(destination.message || NOTIFICATION_UNAVAILABLE_MESSAGE);
+        return;
+      }
+      navigate(destination.path);
+    } catch (err) {
+      close();
+      showError(err instanceof Error ? err.message : 'Could not open notification.');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   return (
@@ -105,7 +102,7 @@ export function NotificationBell() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => onItemClick(item)}
+                    onClick={() => void onItemClick(item)}
                     className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors duration-200 hover:bg-primary-6 ${
                       item.read ? '' : 'bg-primary-6/40'
                     }`}

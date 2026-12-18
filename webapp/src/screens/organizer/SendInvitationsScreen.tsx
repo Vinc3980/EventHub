@@ -7,7 +7,7 @@ import { useToast } from '../../app/ToastProvider';
 import { db } from '../../db/db';
 import { useLive } from '../../db/live';
 import { COLORS } from '../../theme/tokens';
-import { EventService, followService, invitationService, notificationService } from '../../services';
+import { EventService, followService, invitationService } from '../../services';
 import { Button, ErrorState, Field, Skeleton, Textarea } from '../../components/ui';
 import { OrgHeading, OrgRows, useServiceLive } from '../../components/OrgKit';
 
@@ -101,19 +101,12 @@ export default function SendInvitationsScreen() {
     setSending(true);
     try {
       if (inApp) {
-        await invitationService.notifyFollowers(eventId);
         const body = messageValue.trim();
-        if (body !== '') {
-          for (const recipientId of recipients) {
-            await notificationService.saveLocal({
-              uid: recipientId,
-              title: event?.title ?? 'Event',
-              body,
-              type: 'event_reminder',
-              targetId: eventId,
-            });
-          }
-        }
+        await invitationService.notifyFollowers(eventId, {
+          actorId: uid ?? undefined,
+          recipientIds: recipients,
+          message: body.length > 0 ? body : undefined,
+        });
       }
       if (sms) {
         await invitationService.sendBulkSmsInvites({ eventId, phoneNumbers: [] });

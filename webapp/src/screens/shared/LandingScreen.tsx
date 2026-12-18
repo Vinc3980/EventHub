@@ -30,14 +30,21 @@ import {
   UserAdd,
   Wallet1,
 } from 'iconsax-react';
-import { Button, CarouselItem, EventCarousel, EventGridTile, Skeleton } from '../../components/ui';
+import {
+  Button,
+  CarouselItem,
+  EventCarousel,
+  EventGridTile,
+  HeroCarousel,
+  Skeleton,
+  type HeroSlide,
+} from '../../components/ui';
 import { useAuth } from '../../app/AuthProvider';
 import { useSavedEvents } from '../../hooks/useSavedEvents';
 import { useLive } from '../../db/live';
 import { EventService } from '../../services';
 import { CATEGORY_META } from '../../layouts/nav/navConfig';
 import { CATEGORIES } from '../../lib/constants';
-import { BACKGROUND_CONFIG } from '../../theme/backgrounds';
 import { categoryGradient, coverCandidatesForCategory } from '../../lib/eventImagery';
 import type { Event } from '../../models';
 
@@ -60,6 +67,52 @@ const CATEGORY_IMAGE_ALT: Record<string, string> = {
   religious: 'A quiet place of worship prepared for a service',
   other: 'Guests gathered together at an event',
 };
+
+/** Real event photography from the EventHub seed library, one per experience. */
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    src: '/seed/images/social-live-rap.webp',
+    alt: 'A crowd watching a live rap performance under stage lights',
+    eyebrow: 'Concert',
+    caption: 'Live concerts & nightlife',
+    position: 'center 32%',
+  },
+  {
+    src: '/seed/images/wedding-ceremony-confetti.webp',
+    alt: 'Newlyweds walking through confetti after their ceremony',
+    eyebrow: 'Wedding',
+    caption: 'Weddings & ceremonies',
+    position: 'center 42%',
+  },
+  {
+    src: '/seed/images/corporate-conference-audience.webp',
+    alt: 'Attendees seated in a conference hall during a talk',
+    eyebrow: 'Corporate',
+    caption: 'Conferences & workshops',
+    position: 'center 38%',
+  },
+  {
+    src: '/seed/images/social-birthday-party.webp',
+    alt: 'Friends celebrating a birthday party together',
+    eyebrow: 'Social',
+    caption: 'Birthdays & parties',
+    position: 'center 38%',
+  },
+  {
+    src: '/seed/images/social-party-group.webp',
+    alt: 'A group of friends gathered at a social event',
+    eyebrow: 'Social',
+    caption: 'Community & social gatherings',
+    position: 'center 40%',
+  },
+  {
+    src: '/seed/images/funeral-church-night.webp',
+    alt: 'A church lit at night for a memorial gathering',
+    eyebrow: 'Religious',
+    caption: 'Memorials & religious gatherings',
+    position: 'center 42%',
+  },
+];
 
 const DIFFERENTIATORS = [
   {
@@ -131,8 +184,8 @@ export default function LandingScreen() {
             {/* ---- Hero --------------------------------------------------------- */}
       <section className="relative -mx-4 -mt-4 overflow-hidden rounded-[24px] border border-border bg-surface tablet:-mx-6">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_10%_10%,rgba(109,40,217,0.10),transparent_70%),radial-gradient(ellipse_40%_50%_at_90%_20%,rgba(139,92,246,0.10),transparent_70%)]" aria-hidden="true" />
-        <div className="relative grid items-center gap-8 px-6 py-10 tablet:px-10 tablet:py-12 desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] desktop:gap-10 wide:px-12">
-          <div className="max-w-[680px]">
+        <div className="relative grid grid-cols-1 items-center gap-5 px-6 py-6 tablet:gap-8 tablet:px-10 tablet:py-12 desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] desktop:gap-10 wide:px-12">
+          <div className="min-w-0 max-w-[680px]">
             <span className="inline-flex items-center rounded-pill border border-primary/15 bg-primary-6 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
               Made for Ghana
             </span>
@@ -140,11 +193,11 @@ export default function LandingScreen() {
               Book, connect, and celebrate{' '}
               <span className="text-primary">together.</span>
             </h1>
-            <p className="mt-4 max-w-[560px] text-[16px] leading-7 text-textmuted">
+            <p className="mt-3 max-w-[560px] text-[16px] leading-6 text-textmuted tablet:mt-4 tablet:leading-7">
               From weddings and memorials to corporate workshops and parties, discover meaningful gatherings across Ghana or host your own with confidence.
             </p>
 
-            <form role="search" onSubmit={submitSearch} className="relative mt-8 flex max-w-[560px] items-center">
+            <form role="search" onSubmit={submitSearch} className="relative mt-6 flex max-w-[560px] items-center tablet:mt-8">
               <SearchNormal size={20} className="pointer-events-none absolute left-4 text-textmuted" />
               <input
                 type="search"
@@ -162,14 +215,14 @@ export default function LandingScreen() {
               </button>
             </form>
 
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="no-scrollbar -mx-1 mt-3 flex items-center gap-2 overflow-x-auto px-1 pb-1 tablet:mt-4 tablet:flex-wrap tablet:overflow-visible tablet:pb-0">
               {CATEGORIES.map((category) => {
                 const meta = CATEGORY_META[category];
                 return (
                   <Link
                     key={category}
                     to={`/explore?category=${category}`}
-                    className="rounded-full border border-border bg-background px-3.5 py-1.5 text-[13px] font-semibold text-textmuted transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-border bg-background px-3.5 py-1.5 text-[13px] font-semibold text-textmuted transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
                   >
                     {meta.label}
                   </Link>
@@ -177,7 +230,7 @@ export default function LandingScreen() {
               })}
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3 tablet:mt-8">
               <Button size="lg" icon={<UserAdd size={18} />} onClick={() => navigate('/signup')}>
                 Get started
               </Button>
@@ -191,16 +244,9 @@ export default function LandingScreen() {
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[560px]">
+          <div className="relative mx-auto w-full min-w-0 max-w-[560px]">
             <div className="overflow-hidden rounded-[20px] border border-border bg-surfaceMuted shadow-card">
-              <div className="aspect-[4/3] w-full overflow-hidden bg-neutralbg">
-                <img
-                  src={BACKGROUND_CONFIG.auth.src}
-                  alt="People celebrating together at an event"
-                  className="h-full w-full object-cover object-center"
-                  loading="eager"
-                />
-              </div>
+              <HeroCarousel slides={HERO_SLIDES} ariaLabel="Event experiences on EventHub" />
               <div className="grid grid-cols-3 gap-px border-t border-border bg-border">
                 {[
                   { label: 'Discover', value: 'Local events' },

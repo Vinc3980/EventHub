@@ -1,0 +1,245 @@
+/**
+ * HeroCarousel — the visual half of the public landing hero.
+ *
+ * A small, self-contained image carousel built for event photography:
+ *  - fades between slides (no zoom), advancing every few seconds;
+ *  - pauses while hovered, focused, touched, or explicitly paused;
+ *  - supports arrows, dots, keyboard arrows and touch swiping;
+ *  - honours `prefers-reduced-motion` by disabling auto-advance entirely;
+ *  - eager-loads the first image and lazy-loads the rest;
+ *  - keeps a fixed aspect ratio so the hero never shifts while loading.
+ */
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft2, ArrowRight2, Pause, Play } from 'iconsax-react';
+import { assetUrl } from '../../lib/asset';
+import { usePrefersReducedMotion } from '../../hooks/useBreakpoint';
+
+export interface HeroSlide {
+  /** Public asset path, e.g. `/seed/images/wedding-ceremony-confetti.webp`. */
+  src: string;
+  alt: string;
+  /** Short label shown over the photograph. */
+  caption?: string;
+  /** Small uppercase kicker above the caption (e.g. "Wedding"). */
+  eyebrow?: string;
+  /** CSS object-position used to keep subjects in frame when cropping. */
+  position?: string;
+}
+
+interface HeroCarouselProps {
+  slides: HeroSlide[];
+  /** Auto-advance delay. Defaults to 6s (within the requested 5–7s window). */
+  intervalMs?: number;
+  ariaLabel?: string;
+  className?: string;
+  /** Optional slot rendered above the photograph (e.g. a badge). */
+  children?: ReactNode;
+}
+
+const SWIPE_THRESHOLD = 40;
+
+export function HeroCarousel({
+  slides,
+  intervalMs = 6000,
+  ariaLabel = 'Event images',
+  className = '',
+  children,
+}: HeroCarouselProps) {
+  const [index, setIndex] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [touching, setTouching] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const reduced = usePrefersReducedMotion();
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const count = slides.length;
+
+  const goTo = useCallback(
+    (next: number) => {
+      if (count === 0) return;
+      setIndex(((next % count) + count) % count);
+    },
+    [count],
+  );
+
+  const goNext = useCallback(() => goTo(index + 1), [goTo, index]);
+  const goPrev = useCallback(() => goTo(index - 1), [goTo, index]);
+
+  // Auto-advance, paused by any active interaction or reduced-motion preference.
+  useEffect(() => {
+    if (reduced || userPaused || hovered || focused || touching || count <= 1) return;
+    const id = window.setTimeout(() => {
+      setIndex((current) => (current + 1) % count);
+    }, intervalMs);
+    return () => window.clearTimeout(id);
+  }, [reduced, userPaused, hovered, focused, touching, count, intervalMs, index]);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      goNext();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      goPrev();
+    }
+  };
+
+  const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (!touch) return;
+    touchStart.current = { x: touch.clientX, y: touch.clientY };
+    setTouching(true);
+  };
+
+  const onTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    setTouching(false);
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) <= Math.abs(dy)) return;
+    if (dx < 0) goNext();
+    else goPrev();
+  };
+
+  const onTouchCancel = () => {
+    touchStart.current = null;
+    setTouching(false);
+  };
+
+  const paused = reduced || userPaused || hovered || focused || touching;
+  const active = slides[index];
+
+  return (
+    <div
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={ariaLabel}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+      }}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchCancel}
+      className={`group relative isolate aspect-[16/10] w-full overflow-hidden bg-neutralbg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 tablet:aspect-[16/11] desktop:aspect-[4/3] ${className}`}
+    >
+      {children}
+
+      {slides.map((slide, slideIndex) => {
+        const isActive = slideIndex === index;
+        return (
+          <div
+            key={`${slide.src}-${slideIndex}`}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${slideIndex + 1} of ${count}`}
+            aria-hidden={isActive ? undefined : true}
+            className={`absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none ${
+              isActive ? 'z-10 opacity-100' : 'pointer-events-none opacity-0'
+            }`}
+          >
+            <img
+              src={assetUrl(slide.src)}
+              alt={isActive ? slide.alt : ''}
+              loading={slideIndex === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              draggable={false}
+              className="h-full w-full select-none object-cover"
+              style={{ objectPosition: slide.position ?? 'center' }}
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(18,12,32,0.82)_0%,rgba(18,12,32,0.28)_42%,rgba(18,12,32,0)_68%)]"
+              aria-hidden="true"
+            />
+            {(slide.caption || slide.eyebrow) && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-5 pb-5 pr-24 text-white tablet:px-6 tablet:pb-6">
+                {slide.eyebrow && (
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
+                    {slide.eyebrow}
+                  </p>
+                )}
+                {slide.caption && (
+                  <p className="mt-1 text-[17px] font-extrabold leading-snug drop-shadow-sm tablet:text-[19px]">
+                    {slide.caption}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Arrows ---------------------------------------------------------- */}
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous event image"
+            onClick={goPrev}
+            className="absolute left-3 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 tablet:left-4"
+          >
+            <ArrowLeft2 size={18} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next event image"
+            onClick={goNext}
+            className="absolute right-3 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 tablet:right-4"
+          >
+            <ArrowRight2 size={18} />
+          </button>
+        </>
+      )}
+
+      {/* Auto-play toggle (hidden when motion is reduced) ---------------- */}
+      {count > 1 && !reduced && (
+        <button
+          type="button"
+          aria-label={userPaused ? 'Play automatic slideshow' : 'Pause automatic slideshow'}
+          aria-pressed={userPaused}
+          onClick={() => setUserPaused((value) => !value)}
+          className="absolute right-3 top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white tablet:right-4 tablet:top-4"
+        >
+          {userPaused ? <Play size={14} variant="Bold" /> : <Pause size={14} variant="Bold" />}
+        </button>
+      )}
+
+      {/* Indicators ------------------------------------------------------ */}
+      {count > 1 && (
+        <div className="absolute bottom-5 right-5 z-20 flex items-center gap-1.5 tablet:bottom-6 tablet:right-6">
+          {slides.map((slide, slideIndex) => {
+            const isActive = slideIndex === index;
+            return (
+              <button
+                key={`dot-${slide.src}-${slideIndex}`}
+                type="button"
+                aria-label={`Show image ${slideIndex + 1}: ${slide.caption ?? slide.alt}`}
+                aria-current={isActive ? 'true' : undefined}
+                onClick={() => goTo(slideIndex)}
+                className={`h-1.5 rounded-full transition-[width,background-color] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 motion-reduce:transition-none ${
+                  isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/90'
+                }`}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {/* Screen-reader status: polite only when the carousel is paused. --- */}
+      <p
+        className="sr-only"
+        aria-live={paused ? 'polite' : 'off'}
+        aria-atomic="true"
+      >
+        {active ? `Image ${index + 1} of ${count}: ${active.caption ?? active.alt}` : ''}
+      </p>
+    </div>
+  );
+}
