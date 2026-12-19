@@ -95,8 +95,9 @@ describe('feed polish — progressive rendering', () => {
     for (let guard = 0; guard < 10; guard += 1) {
       const button = screen.queryByRole('button', { name: /^Load more posts/ });
       if (!button) break;
+      const before = articleCount();
       await userEvent.click(button);
-      await waitFor(() => expect(articleCount()).toBeGreaterThan(firstPage));
+      await waitFor(() => expect(articleCount()).toBeGreaterThan(before));
     }
 
     expect(articleCount()).toBe(total);
