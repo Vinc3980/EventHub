@@ -40,6 +40,18 @@ export class ReportService {
       await db.posts.delete(targetId);
     } else if (targetType === 'event') {
       await db.events.delete(targetId);
+    } else if (targetType === 'status') {
+      await db.statuses.delete(targetId);
+    } else if (targetType === 'message') {
+      const row = await db.messages.get(targetId);
+      if (row) {
+        await db.messages.put({
+          ...row,
+          text: '',
+          attachments: [],
+          deletedAt: new Date().toISOString(),
+        });
+      }
     }
   }
 }

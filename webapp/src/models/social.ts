@@ -31,6 +31,7 @@ export class Message {
   attachments: MessageAttachment[];
   replyToMessageId?: string;
   replyToPreview?: string;
+  forwardedFromName?: string;
   editedAt?: Date;
   deletedAt?: Date;
 
@@ -47,6 +48,7 @@ export class Message {
     this.attachments = Array.isArray(init.attachments) ? init.attachments.filter((a) => a && typeof a.url === 'string' && a.url.length > 0) : [];
     this.replyToMessageId = init.replyToMessageId;
     this.replyToPreview = init.replyToPreview;
+    this.forwardedFromName = init.forwardedFromName;
     this.editedAt = init.editedAt;
     this.deletedAt = init.deletedAt;
   }
@@ -74,6 +76,7 @@ export class Message {
       attachments,
       replyToMessageId: (map.replyToMessageId as string) ?? undefined,
       replyToPreview: (map.replyToPreview as string) ?? undefined,
+      forwardedFromName: (map.forwardedFromName as string) ?? undefined,
       editedAt: parseDate(map.editedAt) ?? undefined,
       deletedAt: parseDate(map.deletedAt) ?? undefined,
     });
@@ -90,6 +93,7 @@ export class Message {
       attachments: this.attachments,
       replyToMessageId: this.replyToMessageId ?? null,
       replyToPreview: this.replyToPreview ?? null,
+      forwardedFromName: this.forwardedFromName ?? null,
       editedAt: this.editedAt ? this.editedAt.toISOString() : null,
       deletedAt: this.deletedAt ? this.deletedAt.toISOString() : null,
     };
@@ -149,6 +153,95 @@ export class Chat {
       isMuted: this.isMuted,
       isBroadcast: this.isBroadcast,
     };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Temporary status (24h by default — separate from feed posts)
+// ---------------------------------------------------------------------------
+
+export type StatusVisibility = 'public' | 'followers' | 'contacts';
+export type StatusMediaKind = '' | 'image' | 'video';
+
+export class UserStatus {
+  id: string;
+  authorId: string;
+  text: string;
+  mediaUrl: string;
+  mediaKind: StatusMediaKind;
+  mediaMime: string;
+  mediaName: string;
+  mediaSize: number;
+  visibility: StatusVisibility;
+  createdAt: Date;
+  expiresAt: Date;
+  viewedBy: string[];
+
+  constructor(init: Partial<UserStatus> & { id: string; authorId: string }) {
+    this.id = init.id;
+    this.authorId = init.authorId;
+    this.text = init.text ?? '';
+    this.mediaUrl = init.mediaUrl ?? '';
+    this.mediaKind = init.mediaKind === 'image' || init.mediaKind === 'video' ? init.mediaKind : '';
+    this.mediaMime = init.mediaMime ?? '';
+    this.mediaName = init.mediaName ?? '';
+    this.mediaSize = Number(init.mediaSize ?? 0);
+    this.visibility =
+      init.visibility === 'followers' || init.visibility === 'contacts'
+        ? init.visibility
+        : 'public';
+    this.createdAt = init.createdAt ?? new Date();
+    this.expiresAt = init.expiresAt ?? new Date(this.createdAt.getTime() + 24 * 60 * 60 * 1000);
+    this.viewedBy = Array.isArray(init.viewedBy)
+      ? init.viewedBy.filter((uid): uid is string => typeof uid === 'string')
+      : [];
+  }
+
+  static fromMap(id: string, map: Record<string, unknown>): UserStatus {
+    return new UserStatus({
+      id,
+      authorId: (map.authorId as string) ?? '',
+      text: (map.text as string) ?? '',
+      mediaUrl: (map.mediaUrl as string) ?? '',
+      mediaKind:
+        map.mediaKind === 'image' || map.mediaKind === 'video' ? map.mediaKind : '',
+      mediaMime: (map.mediaMime as string) ?? '',
+      mediaName: (map.mediaName as string) ?? '',
+      mediaSize: Number(map.mediaSize ?? 0),
+      visibility:
+        map.visibility === 'followers' || map.visibility === 'contacts'
+          ? map.visibility
+          : 'public',
+      createdAt: parseDate(map.createdAt) ?? new Date(0),
+      expiresAt: parseDate(map.expiresAt) ?? new Date(0),
+      viewedBy: Array.isArray(map.viewedBy)
+        ? (map.viewedBy as unknown[]).filter((uid): uid is string => typeof uid === 'string')
+        : [],
+    });
+  }
+
+  toMap(): Record<string, unknown> {
+    return {
+      authorId: this.authorId,
+      text: this.text,
+      mediaUrl: this.mediaUrl,
+      mediaKind: this.mediaKind,
+      mediaMime: this.mediaMime,
+      mediaName: this.mediaName,
+      mediaSize: this.mediaSize,
+      visibility: this.visibility,
+      createdAt: this.createdAt.toISOString(),
+      expiresAt: this.expiresAt.toISOString(),
+      viewedBy: this.viewedBy,
+    };
+  }
+
+  isExpired(now: Date = new Date()): boolean {
+    return this.expiresAt.getTime() <= now.getTime();
+  }
+
+  isViewedBy(uid: string | null | undefined): boolean {
+    return Boolean(uid) && this.viewedBy.includes(uid as string);
   }
 }
 
@@ -337,7 +430,7 @@ export type ReportReason =
   | 'other';
 export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed';
 
-export type ReportTargetType = 'event' | 'user' | 'post';
+export type ReportTargetType = 'event' | 'user' | 'post' | 'message' | 'status' | 'conversation';
 
 export class Report {
   id: string;

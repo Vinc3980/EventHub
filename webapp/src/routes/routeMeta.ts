@@ -39,6 +39,8 @@ export interface RouteMeta {
   header?: boolean;
   /** Photographic backdrop variant */
   backdrop?: BackdropKind;
+  /** Bare routes that fill the whole viewport without the slim back header (chat workspace). */
+  fullBleed?: boolean;
 }
 
 export const ROOT_PATTERN = '/';
@@ -119,13 +121,23 @@ export const ROUTE_META: readonly RouteMeta[] = [
 
   // ---- daily destinations (default chrome) -------------------------------
   { pattern: '/home', title: 'Home', navGroup: 'home', layout: 'default', backdrop: 'rich' },
-  { pattern: '/chats', title: 'Chats', parent: '/community', navGroup: 'community', layout: 'default', header: true },
+  {
+    pattern: '/chats',
+    title: 'Chats',
+    parent: '/community',
+    navGroup: 'community',
+    layout: 'bare',
+    fullBleed: true,
+    backdrop: 'none',
+  },
   {
     pattern: '/chats/:chatId',
     title: 'Chat',
     parent: '/chats',
     navGroup: 'community',
     layout: 'bare',
+    fullBleed: true,
+    backdrop: 'none',
   },
   { pattern: '/profile', title: 'Profile', navGroup: 'none', layout: 'default' },
   {
@@ -426,6 +438,10 @@ export function backdropFor(pathname: string): BackdropKind {
   const layout = meta.layout ?? 'default';
   if (layout === 'default') return 'soft';
   return 'none';
+}
+
+export function fullBleedFor(pathname: string): boolean {
+  return routeMeta(pathname).fullBleed === true;
 }
 
 export function navGroupFor(pathname: string): NavGroupId {

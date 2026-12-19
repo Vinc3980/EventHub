@@ -4,6 +4,7 @@ import {
   ArrowLeft2,
   ArrowRight2,
   CloseSquare,
+  DocumentDownload,
   SearchZoomIn,
   SearchZoomOut,
 } from 'iconsax-react';
@@ -15,6 +16,9 @@ export interface MediaLightboxProps {
   alt?: string;
   onIndexChange: (index: number) => void;
   onClose: () => void;
+  /** Optional download handler for the current image (chat attachments). */
+  onDownload?: () => void;
+  downloadLabel?: string;
 }
 
 /**
@@ -28,6 +32,8 @@ export function MediaLightbox({
   alt = '',
   onIndexChange,
   onClose,
+  onDownload,
+  downloadLabel = 'Download image',
 }: MediaLightboxProps) {
   const total = images.length;
   const safeIndex = total === 0 ? 0 : Math.min(Math.max(index, 0), total - 1);
@@ -77,6 +83,17 @@ export function MediaLightbox({
           {total > 1 ? `${safeIndex + 1} / ${total}` : 'Image'}
         </span>
         <div className="flex items-center gap-1">
+          {onDownload && (
+            <button
+              type="button"
+              aria-label={downloadLabel}
+              title={downloadLabel}
+              onClick={onDownload}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 transition-colors duration-200 hover:bg-white/15 hover:text-white"
+            >
+              <DocumentDownload size={19} />
+            </button>
+          )}
           <button
             type="button"
             aria-label={zoomed ? 'Zoom out' : 'Zoom in'}

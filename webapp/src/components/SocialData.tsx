@@ -3,8 +3,10 @@ import type { Observable } from 'dexie';
 import { db } from '../db/db';
 import { useLive, useLiveQuery } from '../db/live';
 import { chatService } from '../services/chatService';
+import { statusService, type StatusAuthorGroup } from '../services/statusService';
 import { followService } from '../services/followService';
 import { notificationService } from '../services/notificationService';
+import { useNow } from '../hooks/useNow';
 import { reviewService } from '../services/reviewService';
 import { EventService } from '../services/eventService';
 import { RegistrationService } from '../services/registrationService';
@@ -177,9 +179,16 @@ export interface ChatMeta {
   lastMessage: Message | null;
   senderName: string;
   unread: boolean;
+  unreadCount: number;
   muted: boolean;
+  archived: boolean;
   readByAll: boolean;
   peerId?: string;
+  isDirect: boolean;
+  memberCount: number;
+  online: boolean;
+  /** Username of the direct peer (for profile links). */
+  peerUsername: string;
 }
 
 export function useChatMeta(
@@ -194,24 +203,41 @@ export function useChatMeta(
       const messageById = new Map<string, Record<string, unknown>>();
       for (const row of messageRows) messageById.set(String(row.id ?? ''), row);
       for (const chat of chats ?? []) {
-        const [eventTitle, eventCover, lastMessage, unread, muted, chatRow] = await Promise.all([
+        const [
+          eventTitle,
+          eventCover,
+          lastMessage,
+          unreadCount,
+          muted,
+          archived,
+          chatRow,
+        ] = await Promise.all([
           chatService.eventTitleForChat(chat.id),
           chatService.eventCoverForChat(chat.id),
-          chatService.lastMessageForChat(chat.id),
-          chatService.hasUnread(chat.id, uid),
+          chatService.lastMessageForChat(chat.id, uid),
+          chatService.unreadCount(chat.id, uid),
           chatService.isMuted(chat.id, uid),
+          chatService.isArchived(chat.id, uid),
           db.chats.get(chat.id),
         ]);
-        const members = Array.isArray(chatRow?.memberIds)
-          ? (chatRow.memberIds as string[])
-          : Array.isArray(chatRow?.attendeeIds)
-            ? (chatRow.attendeeIds as string[])
-            : [];
-        const recipients = members.filter((member) => member !== uid);
+        const members = new Set<string>(
+          Array.isArray(chatRow?.memberIds) ? (chatRow.memberIds as string[]) : [],
+        );
+        if (Array.isArray(chatRow?.attendeeIds)) {
+          for (const member of chatRow.attendeeIds as unknown[]) {
+            if (typeof member === 'string') members.add(member);
+          }
+        }
+        if (typeof chatRow?.organizerId === 'string' && chatRow.organizerId) {
+          members.add(chatRow.organizerId);
+        }
+        const allMembers = [...members];
+        const recipients = allMembers.filter((member) => member !== uid);
         const isDirect = chatRow?.type === 'direct';
         const peerId = isDirect ? recipients[0] : undefined;
         let title = eventTitle ?? 'Event chat';
         let coverUrl = eventCover;
+        let peerUsername = '';
         if (isDirect) {
           const peer = peerId ? await db.users.get(peerId) : undefined;
           title =
@@ -219,6 +245,7 @@ export function useChatMeta(
               ? peer.name
               : 'Direct message';
           coverUrl = peer && typeof peer.avatarUrl === 'string' ? peer.avatarUrl : '';
+          peerUsername = peer && typeof peer.username === 'string' ? peer.username : '';
         }
         const rawLast = lastMessage ? messageById.get(lastMessage.id) : undefined;
         const readBy = Array.isArray(rawLast?.readBy) ? (rawLast.readBy as string[]) : [];
@@ -227,6 +254,9 @@ export function useChatMeta(
           lastMessage.senderId === uid &&
           recipients.length > 0 &&
           recipients.every((member) => readBy.includes(member));
+        const presence = peerId
+          ? await chatService.presenceFor([peerId])
+          : {};
         out[chat.id] = {
           title,
           coverUrl,
@@ -234,10 +264,16 @@ export function useChatMeta(
           senderName: lastMessage
             ? await chatService.userName(lastMessage.senderId)
             : '',
-          unread,
+          unread: unreadCount > 0,
+          unreadCount,
           muted,
+          archived,
           readByAll,
           peerId,
+          isDirect,
+          memberCount: allMembers.length,
+          online: peerId ? presence[peerId] === true : false,
+          peerUsername,
         };
       }
       return out;
@@ -251,23 +287,47 @@ export interface ThreadMessage {
   message: Message;
   pinned: boolean;
   readBy: string[];
+  deliveredBy: string[];
   replyToMessageId?: string;
   replyToPreview?: string;
 }
 
 export function useThreadMessages(
   chatId: string | null | undefined,
+  viewerId?: string | null,
 ): StreamState<ThreadMessage[]> {
   const result = useLive<ThreadMessage[]>(
     async () => {
       if (!chatId) return [];
+      if (viewerId) {
+        const chat = await db.chats.get(chatId);
+        const members = new Set<string>(
+          Array.isArray(chat?.memberIds) ? (chat.memberIds as string[]) : [],
+        );
+        if (Array.isArray(chat?.attendeeIds)) {
+          for (const member of chat.attendeeIds as unknown[]) {
+            if (typeof member === 'string') members.add(member);
+          }
+        }
+        if (typeof chat?.organizerId === 'string' && chat.organizerId) {
+          members.add(chat.organizerId);
+        }
+        if (!chat || !members.has(viewerId)) {
+          throw new Error('You do not have access to this conversation.');
+        }
+      }
       const rows = await db.messages.toArray();
       const items = rows
         .filter((row) => row.chatId === chatId)
+        .filter((row) => {
+          if (row.status === 'failed' && viewerId && row.senderId !== viewerId) return false;
+          return true;
+        })
         .map((row) => ({
           message: Message.fromMap(String(row.id ?? ''), row),
           pinned: row.pinned === true,
           readBy: Array.isArray(row.readBy) ? (row.readBy as string[]) : [],
+          deliveredBy: Array.isArray(row.deliveredBy) ? (row.deliveredBy as string[]) : [],
           replyToMessageId:
             typeof row.replyToMessageId === 'string' ? row.replyToMessageId : undefined,
           replyToPreview: typeof row.replyToPreview === 'string' ? row.replyToPreview : undefined,
@@ -275,7 +335,41 @@ export function useThreadMessages(
       items.sort((a, b) => a.message.timestamp.getTime() - b.message.timestamp.getTime());
       return items;
     },
-    [chatId],
+    [chatId, viewerId],
+  );
+  return { data: result.data, error: result.error !== undefined };
+}
+
+/** Live presence map for a set of user ids (heartbeat + demo fallback). */
+export function usePresenceMap(uids: Array<string | null | undefined>): Record<string, boolean> {
+  const key = useMemo(
+    () => [...new Set(uids.filter((uid): uid is string => typeof uid === 'string' && uid.length > 0))].sort().join(','),
+    [uids],
+  );
+  const result = useLive<Record<string, boolean>>(
+    async () => {
+      const ids = key === '' ? [] : key.split(',');
+      if (ids.length === 0) return {};
+      return chatService.presenceFor(ids);
+    },
+    [key],
+  );
+  return result.data ?? {};
+}
+
+/**
+ * Active temporary statuses grouped by author for the viewer. Re-evaluates
+ * once a minute so expired statuses drop out without polling the database.
+ */
+export function useStatusGroups(uid: string | null | undefined): StreamState<StatusAuthorGroup[]> {
+  const now = useNow(60_000);
+  const minute = Math.floor(now.getTime() / 60_000);
+  const result = useLive<StatusAuthorGroup[]>(
+    async () => {
+      if (!uid) return [];
+      return statusService.statusGroupsFor(uid, new Date());
+    },
+    [uid, minute],
   );
   return { data: result.data, error: result.error !== undefined };
 }

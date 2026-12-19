@@ -38,6 +38,17 @@ export const PAYOUT_OFFSET_DAYS = 1;
 /** SIMULATED chat message delivery latency (ms). */
 export const MESSAGE_DELAY_MS = 400;
 
+/** Temporary status lifetime (24 hours by default, configurable in one place). */
+export const STATUS_TTL_HOURS = 24;
+export const STATUS_TTL_MS = STATUS_TTL_HOURS * 60 * 60 * 1000;
+
+/** Presence heartbeat cadence + staleness window (ms). */
+export const PRESENCE_HEARTBEAT_MS = 20_000;
+export const PRESENCE_STALE_MS = 65_000;
+
+/** localStorage prefix for per-conversation unsent drafts. */
+export const CHAT_DRAFT_PREFIX = 'eventhub.chat.draft.';
+
 /** SIMULATED push notification: written to the in-app `notifications` table. */
 export const PUSH_SIMULATED = true;
 

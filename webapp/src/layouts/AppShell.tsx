@@ -16,7 +16,8 @@ import { BrandMark, LoadingBlock, OfflineBanner, PageBackdrop } from '../compone
 import { EventPickerSheet } from '../components/EventPickerSheet';
 import { EventToolProvider } from '../components/EventToolContext';
 import { useOnline } from '../hooks/useBreakpoint';
-import { backdropFor, layoutFor, routeMeta } from '../routes/routeMeta';
+import { usePresenceHeartbeat } from '../hooks/useChatPresence';
+import { backdropFor, fullBleedFor, layoutFor, routeMeta } from '../routes/routeMeta';
 import { Footer } from './Footer';
 import { PageHeader } from './PageHeader';
 import { NavDrawer } from './nav/NavDrawer';
@@ -38,12 +39,33 @@ export function AppShell() {
   const layout = layoutFor(location.pathname);
   const backdrop = backdropFor(location.pathname);
   const meta = routeMeta(location.pathname);
+  const fullBleed = fullBleedFor(location.pathname);
+  usePresenceHeartbeat(uid);
 
   // Event-scoped nav entries hand over a `/organizer/events/:id/<tool>`
   // template — the picker sheet asks which event, then navigates.
   const onEventTool = useCallback((template: string) => {
     setToolTemplate(template);
   }, []);
+
+  // ---- full-bleed workspace (chat): fills the viewport edge-to-edge ------
+  if (layout !== 'default' && fullBleed) {
+    return (
+      <div
+        className="flex h-[100dvh] flex-col overflow-hidden bg-background"
+        data-backdrop={backdrop}
+      >
+        {!online && <OfflineBanner />}
+        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div key={location.key} className="motion-page-enter h-full min-h-0">
+            <Suspense fallback={FALLBACK}>
+              <Outlet />
+            </Suspense>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   // ---- focused / bare: slim back header, no footer, no bottom tabs -------
   if (layout !== 'default') {

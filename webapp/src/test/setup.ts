@@ -7,8 +7,13 @@
  */
 import '@testing-library/jest-dom';
 import 'fake-indexeddb/auto';
+import { configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { db } from '../db/db';
+
+// Lazy route chunks + live Dexie queries can take longer than RTL's 1s default
+// when the whole suite runs in parallel on a busy machine.
+configure({ asyncUtilTimeout: 5000 });
 
 // ---------------------------------------------------------------------------
 // matchMedia

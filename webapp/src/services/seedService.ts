@@ -611,6 +611,517 @@ function buildChatRows(meta: EventMeta[], now: Date): Row[] {
   return rows;
 }
 
+// ---------------------------------------------------------------------------
+// Seeded conversations: messages + temporary statuses (non-destructive)
+// ---------------------------------------------------------------------------
+
+const SEED_MESSAGES_FLAG = 'seed:messages:v1';
+const SEED_STATUSES_FLAG = 'seed:statuses:v1';
+
+interface SeedAttachmentSpec {
+  name: string;
+  url: string;
+  kind: 'image' | 'video' | 'document';
+  mime: string;
+  size: number;
+}
+
+interface SeedMessageSpec {
+  chatId: string;
+  senderId: string;
+  text: string;
+  minutesAgo: number;
+  attachments?: SeedAttachmentSpec[];
+  /** Members who have NOT read this message yet (still delivered). */
+  unreadFor?: string[];
+  replyToMessageId?: string;
+  replyToPreview?: string;
+}
+
+const SEED_MESSAGES: SeedMessageSpec[] = [
+  // chat-1 — flagship conversation with rich media + documents
+  {
+    chatId: 'chat-1',
+    senderId: 'org-1',
+    text: 'Welcome to the Accra Music Festival chat! Doors open at 4 PM — bring your ticket QR code.',
+    minutesAgo: 900,
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-2',
+    text: 'Stage timeline for Saturday:\n• 4:00 PM — Gates open\n• 5:30 PM — First DJ set\n• 7:00 PM — Live band\n• 9:00 PM — Headliner',
+    minutesAgo: 820,
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-1',
+    text: 'Here is the site brief and the vendor schedule for the main stage.',
+    minutesAgo: 600,
+    attachments: [
+      {
+        name: 'highlife-night-brief.pdf',
+        url: '/seed/docs/highlife-night-brief.pdf',
+        kind: 'document',
+        mime: 'application/pdf',
+        size: 1030,
+      },
+      {
+        name: 'highlife-night-schedule.csv',
+        url: '/seed/docs/highlife-night-schedule.csv',
+        kind: 'document',
+        mime: 'text/csv',
+        size: 232,
+      },
+    ],
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-3',
+    text: 'Two shots from last year — the crowd energy was unreal.',
+    minutesAgo: 520,
+    attachments: [
+      {
+        name: 'main-stage-crowd.webp',
+        url: '/seed/images/social-party-group.webp',
+        kind: 'image',
+        mime: 'image/webp',
+        size: 180000,
+      },
+      {
+        name: 'live-rap-set.webp',
+        url: '/seed/images/social-live-rap.webp',
+        kind: 'image',
+        mime: 'image/webp',
+        size: 175000,
+      },
+    ],
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-2',
+    text: 'Short teaser clip for the main stage.',
+    minutesAgo: 430,
+    attachments: [
+      {
+        name: 'concert-stage-teaser.mp4',
+        url: '/seed/videos/social-concert-stage.mp4',
+        kind: 'video',
+        mime: 'video/mp4',
+        size: 3_800_000,
+      },
+    ],
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-1',
+    text: 'Can we add a water refill point near the main gate?',
+    minutesAgo: 260,
+    unreadFor: ['att-3'],
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'org-1',
+    text: 'Good idea. I will add it to the site map and confirm with security.',
+    minutesAgo: 120,
+    replyToMessageId: 'seed-msg-6',
+    replyToPreview: 'Can we add a water refill point near the main gate?',
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-2',
+    text: 'Volunteer check-in is at 2 PM. Please share the sign-up sheet with the crew.',
+    minutesAgo: 35,
+    unreadFor: ['att-1'],
+  },
+  {
+    chatId: 'chat-1',
+    senderId: 'att-3',
+    text: 'Yes — I will mark the refill point on the map. Also bringing extra wristbands.',
+    minutesAgo: 12,
+    unreadFor: ['att-1', 'att-2'],
+  },
+  // chat-2
+  {
+    chatId: 'chat-2',
+    senderId: 'att-2',
+    text: 'The florist confirmed the centerpieces for Saturday. They are going with white orchids and kente ribbon.',
+    minutesAgo: 310,
+  },
+  {
+    chatId: 'chat-2',
+    senderId: 'org-1',
+    text: 'Beautiful. I will share the seating plan once the final list is in.',
+    minutesAgo: 290,
+  },
+  {
+    chatId: 'chat-2',
+    senderId: 'att-3',
+    text: 'Please send the final headcount to the caterer by Thursday noon.',
+    minutesAgo: 45,
+    unreadFor: ['att-1'],
+  },
+  // chat-3 … chat-10 (two messages each, all read)
+  {
+    chatId: 'chat-3',
+    senderId: 'org-1',
+    text: 'The naming ceremony rehearsal is moved to 5 PM. Please arrive 15 minutes early.',
+    minutesAgo: 1440,
+  },
+  {
+    chatId: 'chat-3',
+    senderId: 'att-2',
+    text: 'Noted — I will let the family know.',
+    minutesAgo: 1400,
+  },
+  {
+    chatId: 'chat-4',
+    senderId: 'org-1',
+    text: 'Sound check for Highlife Night Live starts at 4:30 PM sharp.',
+    minutesAgo: 1500,
+  },
+  {
+    chatId: 'chat-4',
+    senderId: 'att-3',
+    text: 'The band will be there. We are bringing a longer encore set.',
+    minutesAgo: 1460,
+  },
+  {
+    chatId: 'chat-5',
+    senderId: 'org-1',
+    text: 'Fun fair volunteers, we need two more people at the face-painting tent.',
+    minutesAgo: 1600,
+  },
+  {
+    chatId: 'chat-5',
+    senderId: 'att-1',
+    text: 'Count me in for the first shift!',
+    minutesAgo: 1560,
+  },
+  {
+    chatId: 'chat-6',
+    senderId: 'org-1',
+    text: 'Engagement dinner menu tasting is confirmed for Friday evening.',
+    minutesAgo: 1700,
+  },
+  {
+    chatId: 'chat-6',
+    senderId: 'att-2',
+    text: 'Perf. Let us meet at the venue entrance at 6:45.',
+    minutesAgo: 1660,
+  },
+  {
+    chatId: 'chat-7',
+    senderId: 'org-1',
+    text: 'Independence Day Celebration planning starts next week.',
+    minutesAgo: 1800,
+  },
+  {
+    chatId: 'chat-7',
+    senderId: 'att-3',
+    text: 'Happy to help with the stage layout again this year.',
+    minutesAgo: 1760,
+  },
+  {
+    chatId: 'chat-8',
+    senderId: 'org-1',
+    text: 'Jazz & Wine Evening tickets are selling fast — the early-bird tier is almost gone.',
+    minutesAgo: 1900,
+  },
+  {
+    chatId: 'chat-8',
+    senderId: 'att-1',
+    text: 'Just booked my table. Can not wait.',
+    minutesAgo: 1850,
+  },
+  {
+    chatId: 'chat-9',
+    senderId: 'org-1',
+    text: 'Outdooring decor samples have arrived. Photos coming shortly.',
+    minutesAgo: 2000,
+  },
+  {
+    chatId: 'chat-9',
+    senderId: 'att-2',
+    text: 'Thank you! The family will be thrilled.',
+    minutesAgo: 1960,
+  },
+  {
+    chatId: 'chat-10',
+    senderId: 'org-1',
+    text: 'New Year Beach Party vendor applications close at the end of the month.',
+    minutesAgo: 2100,
+  },
+  {
+    chatId: 'chat-10',
+    senderId: 'att-3',
+    text: 'Sharing this with the food vendors in Tema.',
+    minutesAgo: 2050,
+  },
+];
+
+const asStringList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+
+function membersOfSeedChat(row: Row): string[] {
+  const members = new Set<string>(asStringList(row.memberIds));
+  for (const extra of asStringList(row.attendeeIds)) members.add(extra);
+  if (typeof row.organizerId === 'string' && row.organizerId) members.add(row.organizerId);
+  return [...members];
+}
+
+function previewOfSeedMessage(text: string, attachments: SeedAttachmentSpec[]): string {
+  const trimmed = text.trim();
+  if (trimmed.length > 0) return trimmed;
+  if (attachments.length === 0) return '';
+  if (attachments.length === 1) {
+    const first = attachments[0];
+    if (first.kind === 'image') return 'Photo';
+    if (first.kind === 'video') return 'Video';
+    return first.name || 'Document';
+  }
+  return `${attachments.length} attachments`;
+}
+
+/**
+ * Build seeded message rows against existing chat rows (only seeded event
+ * chats `chat-1`..`chat-10` that are present). Also returns per-chat preview
+ * updates so the chat list has honest last-message metadata.
+ */
+function buildSeedMessageRows(
+  chatRows: Row[],
+  now: Date,
+): { messages: Row[]; chatUpdates: Map<string, { lastMessage: string; lastMessageAt: string }> } {
+  const rowByChatId = new Map<string, Row>();
+  for (const row of chatRows) rowByChatId.set(String(row.id ?? ''), row);
+  const messages: Row[] = [];
+  const chatUpdates = new Map<string, { lastMessage: string; lastMessageAt: string }>();
+  const unreadByChat = new Map<string, Map<string, number>>();
+  SEED_MESSAGES.forEach((spec, index) => {
+    const chatRow = rowByChatId.get(spec.chatId);
+    if (!chatRow) return;
+    const members = membersOfSeedChat(chatRow);
+    if (!members.includes(spec.senderId)) return;
+    const recipients = members.filter((member) => member !== spec.senderId);
+    const unreadFor = new Set(spec.unreadFor ?? []);
+    const readBy = recipients.filter((member) => !unreadFor.has(member));
+    const deliveredBy = [...recipients];
+    const messageId = `seed-msg-${index + 1}`;
+    const timestamp = new Date(now.getTime() - spec.minutesAgo * 60_000);
+    const attachments = (spec.attachments ?? []).map((attachment, position) => ({
+      id: `${messageId}-att-${position + 1}`,
+      ...attachment,
+    }));
+    messages.push({
+      id: messageId,
+      chatId: spec.chatId,
+      senderId: spec.senderId,
+      text: spec.text,
+      timestamp: timestamp.toISOString(),
+      status: 'sent',
+      clientId: `${messageId}-client`,
+      attachments,
+      replyToMessageId: spec.replyToMessageId ?? null,
+      replyToPreview: spec.replyToPreview ?? null,
+      forwardedFromName: null,
+      editedAt: null,
+      deletedAt: null,
+      pinned: false,
+      deliveredBy,
+      readBy,
+    });
+    chatUpdates.set(spec.chatId, {
+      lastMessage: previewOfSeedMessage(spec.text, spec.attachments ?? []),
+      lastMessageAt: timestamp.toISOString(),
+    });
+    const counts = unreadByChat.get(spec.chatId) ?? new Map<string, number>();
+    for (const member of unreadFor) {
+      if (member === spec.senderId || !members.includes(member)) continue;
+      counts.set(member, (counts.get(member) ?? 0) + 1);
+    }
+    unreadByChat.set(spec.chatId, counts);
+  });
+  // Apply latest timestamps + unread counts to the chat rows in place.
+  for (const [chatId, counts] of unreadByChat) {
+    const chatRow = rowByChatId.get(chatId);
+    if (!chatRow) continue;
+    chatRow.unreadCounts = Object.fromEntries(counts);
+  }
+  for (const [chatId, update] of chatUpdates) {
+    const chatRow = rowByChatId.get(chatId);
+    if (!chatRow) continue;
+    chatRow.lastMessage = update.lastMessage;
+    chatRow.lastMessageAt = update.lastMessageAt;
+  }
+  return { messages, chatUpdates };
+}
+
+interface SeedStatusSpec {
+  id: string;
+  authorId: string;
+  text: string;
+  visibility: 'public' | 'followers' | 'contacts';
+  hoursAgo: number;
+  media?: {
+    url: string;
+    kind: 'image' | 'video';
+    mime: string;
+    name: string;
+    size: number;
+  };
+  viewedBy?: string[];
+  /** Override lifetime (hours) for seeded expired examples. */
+  ttlHours?: number;
+}
+
+const SEED_STATUSES: SeedStatusSpec[] = [
+  {
+    id: 'status-seed-1',
+    authorId: 'att-1',
+    text: 'Soundcheck done for tonight 🎤',
+    visibility: 'public',
+    hoursAgo: 2,
+    media: {
+      url: '/seed/images/social-live-rap.webp',
+      kind: 'image',
+      mime: 'image/webp',
+      name: 'soundcheck.webp',
+      size: 175000,
+    },
+    viewedBy: ['att-2', 'att-3'],
+  },
+  {
+    id: 'status-seed-2',
+    authorId: 'att-2',
+    text: 'Sunset over Labadi 🌅',
+    visibility: 'public',
+    hoursAgo: 3,
+    media: {
+      url: '/seed/images/social-party-group.webp',
+      kind: 'image',
+      mime: 'image/webp',
+      name: 'labadi-sunset.webp',
+      size: 180000,
+    },
+  },
+  {
+    id: 'status-seed-3',
+    authorId: 'att-2',
+    text: 'Crowd energy from last night',
+    visibility: 'public',
+    hoursAgo: 1,
+    media: {
+      url: '/seed/videos/social-festival-crowd.mp4',
+      kind: 'video',
+      mime: 'video/mp4',
+      name: 'festival-crowd.mp4',
+      size: 3_500_000,
+    },
+    viewedBy: ['att-1'],
+  },
+  {
+    id: 'status-seed-4',
+    authorId: 'org-1',
+    text: 'Setting up the stage for Highlife Night — 2 days to go!',
+    visibility: 'contacts',
+    hoursAgo: 5,
+    media: {
+      url: '/seed/images/social-mic-night.webp',
+      kind: 'image',
+      mime: 'image/webp',
+      name: 'mic-night.webp',
+      size: 170000,
+    },
+  },
+  {
+    id: 'status-seed-5',
+    authorId: 'att-4',
+    text: 'Brunch at Osu this Sunday ☕',
+    visibility: 'public',
+    hoursAgo: 4,
+  },
+  {
+    id: 'status-seed-6',
+    authorId: 'att-2',
+    text: 'Yesterday teaser — already expired',
+    visibility: 'public',
+    hoursAgo: 30,
+    ttlHours: 24,
+  },
+  {
+    id: 'status-seed-7',
+    authorId: 'att-3',
+    text: 'Followers-only backstage peek',
+    visibility: 'followers',
+    hoursAgo: 2,
+    media: {
+      url: '/seed/images/social-party-group.webp',
+      kind: 'image',
+      mime: 'image/webp',
+      name: 'backstage.webp',
+      size: 180000,
+    },
+  },
+];
+
+function buildStatusRows(now: Date): Row[] {
+  return SEED_STATUSES.map((spec) => {
+    const createdAt = new Date(now.getTime() - spec.hoursAgo * HOUR_MS);
+    const ttlMs = (spec.ttlHours ?? 24) * HOUR_MS;
+    const expiresAt = new Date(createdAt.getTime() + ttlMs);
+    return {
+      id: spec.id,
+      authorId: spec.authorId,
+      text: spec.text,
+      mediaUrl: spec.media?.url ?? '',
+      mediaKind: spec.media?.kind ?? '',
+      mediaMime: spec.media?.mime ?? '',
+      mediaName: spec.media?.name ?? '',
+      mediaSize: spec.media?.size ?? 0,
+      visibility: spec.visibility,
+      createdAt: createdAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      viewedBy: spec.viewedBy ?? [],
+    };
+  });
+}
+
+/**
+ * Non-destructive top-up for installs that already seeded v9 before messaging
+ * and statuses existed. Runs at most once per dataset (guarded by session
+ * flags) and only fills tables that are still empty.
+ */
+async function seedMessagingAdditions(): Promise<void> {
+  const statusFlag = await db.session.get(SEED_STATUSES_FLAG);
+  if (!statusFlag) {
+    await db.transaction('rw', [db.statuses, db.session], async () => {
+      if ((await db.statuses.count()) === 0) {
+        await db.statuses.bulkPut(buildStatusRows(new Date()).map(withAssetBase));
+      }
+      await db.session.put({ key: SEED_STATUSES_FLAG, value: true });
+    });
+  }
+  const messageFlag = await db.session.get(SEED_MESSAGES_FLAG);
+  if (!messageFlag) {
+    await db.transaction('rw', [db.chats, db.messages, db.session], async () => {
+      if ((await db.messages.count()) === 0) {
+        const chats = (await db.chats.toArray()).filter((row) =>
+          /^chat-(?:[1-9]|10)$/.test(String(row.id ?? '')),
+        );
+        if (chats.length > 0) {
+          const { messages } = buildSeedMessageRows(chats, new Date());
+          if (messages.length > 0) {
+            await db.messages.bulkPut(messages.map(withAssetBase));
+            for (const row of chats) {
+              await db.chats.put(row);
+            }
+          }
+        }
+      }
+      await db.session.put({ key: SEED_MESSAGES_FLAG, value: true });
+    });
+  }
+}
+
 function buildNotificationRows(meta: EventMeta[], now: Date): Row[] {
   const targets: Array<Row & { title: string; body: string; type: string }> = [
     {
@@ -1118,11 +1629,15 @@ const WIPE_TABLES = [
   db.invitedGuests,
   db.guestList,
   db.eventSchedules,
+  db.statuses,
 ];
 
 export async function seedIfEmpty(): Promise<void> {
   const version = await getSeedVersion();
-  if (version === SEED_VERSION) return;
+  if (version === SEED_VERSION) {
+    await seedMessagingAdditions();
+    return;
+  }
 
   const now = new Date();
   const rand = makeRandom(RANDOM_SEED);
@@ -1148,6 +1663,8 @@ export async function seedIfEmpty(): Promise<void> {
   const { rows: eventRows, meta } = buildEventRows(now, rand);
   const { registrations, bookings } = buildBookingRows(meta, now, rand);
   const chatRows = buildChatRows(meta, now);
+  const { messages: messageRows } = buildSeedMessageRows(chatRows, now);
+  const statusRows = buildStatusRows(now);
   const notificationRows = buildNotificationRows(meta, now);
   const postRows = buildPostRows(meta, now);
   const followEdges = buildFollowEdges();
@@ -1176,9 +1693,13 @@ export async function seedIfEmpty(): Promise<void> {
     await db.registrations.bulkPut(registrations.map(withAssetBase));
     await db.bookings.bulkPut(bookings.map(withAssetBase));
     await db.chats.bulkPut(chatRows.map(withAssetBase));
+    await db.messages.bulkPut(messageRows.map(withAssetBase));
+    await db.statuses.bulkPut(statusRows.map(withAssetBase));
     await db.notifications.bulkPut(notificationRows.map(withAssetBase));
     await db.posts.bulkPut(postRows.map(withAssetBase));
     await db.follows.bulkPut(followRows.map(withAssetBase));
+    await db.session.put({ key: SEED_MESSAGES_FLAG, value: true });
+    await db.session.put({ key: SEED_STATUSES_FLAG, value: true });
     await setSeedVersion(SEED_VERSION);
   });
 }

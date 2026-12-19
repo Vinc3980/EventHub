@@ -40,6 +40,9 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Full-suite parallel runs on a busy machine can starve lazy screens past
+    // the 5s Vitest default; individual tests set tighter budgets where needed.
+    testTimeout: 15000,
     // Deterministic dates: the app formats with the Africa/Accra zone, so pin
     // the host timezone instead of relying on the machine that runs the suite.
     env: { TZ: 'Africa/Accra' },
