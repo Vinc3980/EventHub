@@ -5,15 +5,17 @@
  *  - `panel` (default): a standalone visual card with a fixed aspect ratio,
  *    captions and arrows on the sides;
  *  - `background`: fills a positioned parent as the hero backdrop, hiding
- *    captions and moving the controls into a single bottom bar so the
- *    foreground hero content stays clear. A `scrim` slot lets the hero layer
- *    a contrast overlay between the photographs and the controls.
+ *    captions and docking the indicators bottom-center and the playback
+ *    controls bottom-right so the foreground hero content stays clear. A
+ *    `scrim` slot lets the hero layer a contrast overlay between the
+ *    photographs and the controls.
  *
  * Behaviour in both modes:
- *  - fades between slides (no zoom), advancing every few seconds;
+ *  - crossfades between slides (700ms opacity) with a slow 8s Ken Burns zoom
+ *    (transform only), advancing every few seconds;
  *  - pauses while hovered, focused, touched, or explicitly paused;
  *  - supports arrows, dots, keyboard arrows and touch swiping;
- *  - honours `prefers-reduced-motion` by disabling auto-advance entirely;
+ *  - honours `prefers-reduced-motion` by disabling auto-advance and zoom;
  *  - eager-loads the first image and lazy-loads the rest.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -29,8 +31,11 @@ export interface HeroSlide {
   caption?: string;
   /** Small uppercase kicker above the caption (panel variant only). */
   eyebrow?: string;
-  /** CSS object-position used to keep subjects in frame when cropping. */
-  position?: string;
+  /**
+   * CSS object-position used to keep faces and subjects in frame when
+   * cropping. The landing hero biases this to the right, away from the text.
+   */
+  objectPosition?: string;
 }
 
 interface HeroCarouselProps {
@@ -127,7 +132,7 @@ export function HeroCarousel({
   const active = slides[index];
 
   const renderIndicators = (onLight: boolean) => (
-    <div className="flex items-center gap-1.5">
+    <div className={background ? 'flex items-center gap-0.5 tablet:gap-1' : 'flex items-center gap-1.5'}>
       {slides.map((slide, slideIndex) => {
         const isActive = slideIndex === index;
         return (
@@ -137,14 +142,18 @@ export function HeroCarousel({
             aria-label={`Show image ${slideIndex + 1}: ${slide.caption ?? slide.alt}`}
             aria-current={isActive ? 'true' : undefined}
             onClick={() => goTo(slideIndex)}
-            className={`h-1.5 rounded-full transition-[width,background-color] duration-200 focus:outline-none focus-visible:ring-2 motion-reduce:transition-none ${
-              onLight
-                ? `focus-visible:ring-primary ${
-                    isActive ? 'w-6 bg-primary' : 'w-1.5 bg-primary/25 hover:bg-primary/50'
-                  }`
-                : `focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 ${
-                    isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/90'
-                  }`
+            className={`h-1.5 rounded-full transition-opacity duration-200 focus:outline-none focus-visible:ring-2 motion-reduce:transition-none ${
+              background
+                ? isActive
+                  ? 'w-4 bg-brandviolet focus-visible:ring-white'
+                  : 'w-1.5 bg-white/70 hover:bg-white focus-visible:ring-white'
+                : onLight
+                  ? `focus-visible:ring-primary ${
+                      isActive ? 'w-6 bg-primary' : 'w-1.5 bg-primary/25 hover:bg-primary/50'
+                    }`
+                  : `focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 ${
+                      isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/90'
+                    }`
             }`}
           />
         );
@@ -195,8 +204,10 @@ export function HeroCarousel({
               loading={slideIndex === 0 ? 'eager' : 'lazy'}
               decoding="async"
               draggable={false}
-              className="h-full w-full select-none object-cover"
-              style={{ objectPosition: slide.position ?? 'center' }}
+              className={`h-full w-full select-none object-cover ${
+                isActive && !reduced ? 'eh-hero-kenburns' : ''
+              }`}
+              style={{ objectPosition: slide.objectPosition ?? 'center' }}
             />
             {!background && (
               <div
@@ -228,16 +239,22 @@ export function HeroCarousel({
 
       {background ? (
         count > 1 && (
-          <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 px-4 pb-4 tablet:px-6 tablet:pb-5">
-            <div className="flex items-center gap-1.5 rounded-pill border border-border/70 bg-surface/85 px-2.5 py-2 shadow-card backdrop-blur-sm">
-              {renderIndicators(true)}
+          <>
+            {/* Indicators: bottom-center on a dark translucent pill so they
+                stay legible on any photograph. */}
+            <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center rounded-pill bg-[rgba(20,10,40,0.38)] px-1 py-1.5 shadow-card tablet:px-1.5">
+              {renderIndicators(false)}
             </div>
-            <div className="flex items-center gap-1.5">
+
+            {/* Playback controls: bottom-right, 24px from the edges with a
+                12px gap between buttons. Sized down on phones so the group
+                clears the centered indicators by at least 16px. */}
+            <div className="absolute bottom-6 right-6 z-20 flex items-center gap-3">
               <button
                 type="button"
                 aria-label="Previous event image"
                 onClick={goPrev}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-surface/85 text-textprimary shadow-card backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-surface text-textprimary shadow-card transition-[transform,opacity] duration-150 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95 tablet:h-9 tablet:w-9 desktop:h-10 desktop:w-10"
               >
                 <ArrowLeft2 size={16} />
               </button>
@@ -245,7 +262,7 @@ export function HeroCarousel({
                 type="button"
                 aria-label="Next event image"
                 onClick={goNext}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-surface/85 text-textprimary shadow-card backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-surface text-textprimary shadow-card transition-[transform,opacity] duration-150 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95 tablet:h-9 tablet:w-9 desktop:h-10 desktop:w-10"
               >
                 <ArrowRight2 size={16} />
               </button>
@@ -257,7 +274,7 @@ export function HeroCarousel({
                   }
                   aria-pressed={userPaused}
                   onClick={() => setUserPaused((value) => !value)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-surface/85 text-textprimary shadow-card backdrop-blur-sm transition-colors duration-150 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/70 bg-surface text-textprimary shadow-card transition-[transform,opacity] duration-150 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95 tablet:h-9 tablet:w-9 desktop:h-10 desktop:w-10"
                 >
                   {userPaused ? (
                     <Play size={14} variant="Bold" />
@@ -267,7 +284,7 @@ export function HeroCarousel({
                 </button>
               )}
             </div>
-          </div>
+          </>
         )
       ) : (
         <>

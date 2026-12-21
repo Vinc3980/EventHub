@@ -57,6 +57,10 @@ const QUICK_LINKS = [
   { to: '/explore?near=1', label: 'Near me', icon: Location },
 ];
 
+/** Hero shows a single row of five chips plus a "+N more" overflow chip. */
+const HERO_CATEGORY_CHIPS = CATEGORIES.slice(0, 5);
+const HERO_MORE_CATEGORIES = CATEGORIES.length - HERO_CATEGORY_CHIPS.length;
+
 const CATEGORY_IMAGE_ALT: Record<string, string> = {
   wedding: 'Wedding couple holding a bouquet by a lake',
   funeral: 'Memorial candles glowing during a funeral service',
@@ -75,42 +79,42 @@ const HERO_SLIDES: HeroSlide[] = [
     alt: 'A crowd watching a live rap performance under stage lights',
     eyebrow: 'Concert',
     caption: 'Live concerts & nightlife',
-    position: 'center 32%',
+    objectPosition: '72% 32%',
   },
   {
     src: '/seed/images/wedding-ceremony-confetti.webp',
     alt: 'Newlyweds walking through confetti after their ceremony',
     eyebrow: 'Wedding',
     caption: 'Weddings & ceremonies',
-    position: 'center 42%',
+    objectPosition: '74% 42%',
   },
   {
     src: '/seed/images/corporate-conference-audience.webp',
     alt: 'Attendees seated in a conference hall during a talk',
     eyebrow: 'Corporate',
     caption: 'Conferences & workshops',
-    position: 'center 38%',
+    objectPosition: '76% 38%',
   },
   {
     src: '/seed/images/social-birthday-party.webp',
     alt: 'Friends celebrating a birthday party together',
     eyebrow: 'Social',
     caption: 'Birthdays & parties',
-    position: 'center 38%',
+    objectPosition: '74% 38%',
   },
   {
     src: '/seed/images/social-party-group.webp',
     alt: 'A group of friends gathered at a social event',
     eyebrow: 'Social',
     caption: 'Community & social gatherings',
-    position: 'center 40%',
+    objectPosition: '70% 40%',
   },
   {
     src: '/seed/images/funeral-church-night.webp',
     alt: 'A church lit at night for a memorial gathering',
     eyebrow: 'Religious',
     caption: 'Memorials & religious gatherings',
-    position: 'center 42%',
+    objectPosition: '74% 42%',
   },
 ];
 
@@ -184,93 +188,111 @@ export default function LandingScreen() {
       {/* ---- Hero --------------------------------------------------------- */}
       <section
         aria-label="EventHub introduction"
-        className="relative isolate -mx-4 -mt-4 overflow-hidden rounded-[24px] border border-border bg-neutralbg tablet:-mx-6"
+        className="relative isolate -mx-4 -mt-4 overflow-hidden rounded-[24px] border border-border bg-[#FAF7FF] tablet:-mx-6"
       >
-        {/* Full-bleed carousel backdrop. The carousel fills the hero section
-            itself and fades behind the foreground content instead of sitting
-            in a separate column. */}
-        <div className="absolute inset-0 z-0">
+        {/* Carousel layer. Below desktop the photo sits on top in a 45vh
+            band with no overlay; from desktop up it fills the hero behind
+            the content. */}
+        <div className="relative h-[45vh] max-h-[420px] min-h-[280px] w-full desktop:absolute desktop:inset-0 desktop:z-0 desktop:h-full desktop:max-h-none desktop:min-h-0">
           <HeroCarousel
             slides={HERO_SLIDES}
             ariaLabel="Event experiences on EventHub"
             variant="background"
             scrim={
-              <>
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 bg-[linear-gradient(180deg,rgba(252,250,253,0.87)_0%,rgba(252,250,253,0.84)_58%,rgba(252,250,253,0.95)_100%)] desktop:bg-[linear-gradient(90deg,rgba(252,250,253,0.97)_0%,rgba(252,250,253,0.95)_36%,rgba(252,250,253,0.8)_58%,rgba(252,250,253,0.4)_80%,rgba(252,250,253,0.2)_100%)]"
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 hidden w-[46%] bg-[radial-gradient(ellipse_at_left,rgba(109,40,217,0.10),transparent_70%)] desktop:block"
-                />
-              </>
+              <div
+                aria-hidden="true"
+                className="hidden h-full w-full desktop:block"
+                style={{ backgroundImage: 'var(--hero-scrim)' }}
+              />
             }
           />
         </div>
 
-        {/* Foreground layer. The wrapper lets pointer events pass through the
-            empty area to the carousel controls docked at the bottom. */}
-        <div className="pointer-events-none relative z-10 flex min-h-[520px] flex-col justify-center px-6 pb-20 pt-8 tablet:px-10 tablet:pb-24 tablet:pt-12 desktop:min-h-[560px] desktop:px-12 desktop:py-14 wide:px-14">
-          <div className="pointer-events-auto min-w-0 max-w-[680px]">
-            <span className="inline-flex items-center rounded-pill border border-primary/15 bg-primary-6 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+        {/* Content layer. Two-zone grid on desktop: everything sits in the
+            left 46% column in normal flow and the right zone stays empty for
+            the photo. Below desktop the content stacks under the photo on a
+            solid off-white surface. Empty space passes pointer events through
+            to the carousel. */}
+        <div className="pointer-events-none relative z-10 grid grid-cols-1 bg-[#FAF7FF] px-5 py-6 tablet:px-10 tablet:py-8 desktop:grid-cols-[minmax(0,46%)_minmax(0,1fr)] desktop:items-center desktop:gap-6 desktop:bg-transparent desktop:px-12 desktop:pb-24 desktop:pt-12 wide:px-14">
+          <div className="pointer-events-auto flex min-w-0 flex-col gap-4">
+            <span className="inline-flex w-fit items-center rounded-pill border border-primary/15 bg-primary-6 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
               Made for Ghana
             </span>
-            <h1 className="mt-5 text-[34px] font-extrabold leading-[1.1] tracking-tight text-textprimary tablet:text-[44px]">
+            <h1
+              className="text-[34px] font-extrabold leading-[1.1] tracking-tight text-[#16111f] tablet:text-[44px]"
+              style={{ textShadow: '0 1px 12px rgba(250, 247, 255, 0.8)' }}
+            >
               Book, connect, and celebrate{' '}
               <span className="text-primary">together.</span>
             </h1>
-            <p className="mt-3 max-w-[560px] text-[16px] leading-6 text-textmuted tablet:mt-4 tablet:leading-7">
+            <p
+              className="text-[16px] leading-6 text-[#16111f] tablet:leading-7"
+              style={{ textShadow: '0 1px 12px rgba(250, 247, 255, 0.8)' }}
+            >
               From weddings and memorials to corporate workshops and parties, discover meaningful gatherings across Ghana or host your own with confidence.
             </p>
 
-            <form role="search" onSubmit={submitSearch} className="relative mt-6 flex max-w-[560px] items-center tablet:mt-8">
-              <SearchNormal size={20} className="pointer-events-none absolute left-4 text-textmuted" />
+            <form
+              role="search"
+              onSubmit={submitSearch}
+              className="flex w-full items-center gap-2 rounded-full border border-[rgba(109,40,217,0.12)] bg-surface p-1.5 pl-4 shadow-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10"
+            >
+              <SearchNormal size={20} className="pointer-events-none shrink-0 text-textmuted" />
               <input
                 type="search"
                 value={term}
                 aria-label="Search events, venues, organizers"
                 placeholder="Search events, venues or organizers"
                 onChange={(event) => setTerm(event.target.value)}
-                className="h-14 w-full rounded-full border border-border bg-surface/95 pl-12 pr-32 text-body text-textprimary shadow-card backdrop-blur-sm placeholder:text-neutral focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                className="h-11 min-w-0 flex-1 bg-transparent px-1 text-body text-textprimary placeholder:text-neutral focus:outline-none"
               />
               <button
                 type="submit"
-                className="absolute right-1.5 h-11 shrink-0 rounded-full bg-primary px-5 text-button font-bold text-white transition-colors duration-200 hover:bg-primarystrong"
+                className="h-11 shrink-0 rounded-full bg-primary px-5 text-button font-bold text-white transition-colors duration-200 hover:bg-primarystrong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
                 Search
               </button>
             </form>
 
-            <div className="no-scrollbar -mx-1 mt-3 flex items-center gap-2 overflow-x-auto px-1 pb-1 tablet:mt-4 tablet:flex-wrap tablet:overflow-visible tablet:pb-0">
-              {CATEGORIES.map((category) => {
+            {/* One non-wrapping row: chips scroll horizontally if the column
+                is narrower than their combined width. */}
+            <div className="no-scrollbar flex flex-nowrap items-center gap-4 overflow-x-auto pb-1">
+              {HERO_CATEGORY_CHIPS.map((category) => {
                 const meta = CATEGORY_META[category];
                 return (
                   <Link
                     key={category}
                     to={`/explore?category=${category}`}
-                    className="shrink-0 whitespace-nowrap rounded-full border border-border bg-surface/85 px-3.5 py-1.5 text-[13px] font-semibold text-textmuted backdrop-blur-sm transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-textmuted shadow-card transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
                   >
                     {meta.label}
                   </Link>
                 );
               })}
+              {HERO_MORE_CATEGORIES > 0 && (
+                <Link
+                  to="/explore"
+                  className="shrink-0 whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-primary shadow-card transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6"
+                >
+                  +{HERO_MORE_CATEGORIES} more
+                </Link>
+              )}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3 tablet:mt-8">
+            <div className="flex flex-wrap items-center gap-4">
               <Button size="lg" icon={<UserAdd size={18} />} onClick={() => navigate('/signup')}>
                 Get started
               </Button>
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="inline-flex h-12 items-center justify-center rounded-base border border-border bg-surface/90 px-6 text-button font-bold text-textprimary backdrop-blur-sm transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                className="inline-flex h-12 items-center justify-center rounded-base border border-[rgba(109,40,217,0.12)] bg-surface px-6 text-button font-bold text-textprimary transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
               >
                 Log in
               </button>
             </div>
 
-            <div className="mt-7 grid max-w-[560px] grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-4">
               {[
                 { label: 'Discover', value: 'Local events' },
                 { label: 'Pay', value: 'MoMo & card' },
@@ -278,7 +300,7 @@ export default function LandingScreen() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-base border border-white/70 bg-surface/80 px-3 py-2.5 text-center shadow-card backdrop-blur-sm"
+                  className="rounded-base border border-[rgba(109,40,217,0.12)] bg-surface px-3 py-2.5 text-center shadow-card"
                 >
                   <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary tablet:text-[11px]">
                     {item.label}
@@ -288,6 +310,9 @@ export default function LandingScreen() {
               ))}
             </div>
           </div>
+
+          {/* Right zone stays empty so the photograph is the focus. */}
+          <div aria-hidden="true" className="hidden desktop:block" />
         </div>
       </section>
 

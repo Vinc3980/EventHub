@@ -56,6 +56,11 @@ body {
   --eh-page-max: 1440px;
   /* Height of the sticky top chrome: CompactTopBar (<1024px) or TopNav. */
   --navbar-height: 56px;
+  /* Landing hero photo scrim: narrow left text scrim (transparent from 55%
+     rightwards) plus a light bottom vignette for the docked controls. */
+  --hero-scrim:
+    linear-gradient(to right, rgba(250, 247, 255, 0.92) 0%, rgba(250, 247, 255, 0.55) 28%, transparent 55%),
+    linear-gradient(to top, rgba(20, 10, 40, 0.25) 0%, transparent 30%);
 }
 @media (min-width: 768px) {
   :root {
@@ -261,6 +266,19 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .eh-loader-orbit { animation: none; }
   .eh-loader-dot { animation: none; opacity: 0.75 !important; transform: none !important; }
+}
+
+/* Landing hero slides: very slow Ken Burns zoom (transform only). */
+.eh-hero-kenburns {
+  animation: eh-hero-kenburns 8s linear both;
+  will-change: transform;
+}
+@keyframes eh-hero-kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eh-hero-kenburns { animation: none; }
 }
 
 .motion-interactive {
