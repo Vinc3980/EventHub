@@ -238,7 +238,9 @@ describe('StatusService', () => {
   });
 
   it('groups statuses own-first, then unviewed, then viewed, oldest to newest per author', async () => {
-    const now = new Date('2026-12-18T12:00:00.000Z');
+    // Anchor to the live clock: markViewed below checks real expiry, so seeded
+    // statuses must be within their 24h window no matter when the suite runs.
+    const now = new Date();
     const t = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60_000);
     await putStatus({ id: 'own-1', authorId: 'u1', text: 'mine', createdAt: t(30) });
     await putStatus({ id: 'u2-older', authorId: 'u2', text: 'kofi 1', createdAt: t(20) });
