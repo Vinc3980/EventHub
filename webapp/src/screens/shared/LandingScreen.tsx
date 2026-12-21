@@ -12,7 +12,7 @@
  * "Log in" stays a <button> (not a link) so the navigation test's contract holds.
  * The footer and top nav come from AppShell.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Add,
@@ -57,9 +57,10 @@ const QUICK_LINKS = [
   { to: '/explore?near=1', label: 'Near me', icon: Location },
 ];
 
-/** Hero shows a single row of five chips plus a "+N more" overflow chip. */
+/** Hero shows the first five chips plus a "+N more" popover trigger. */
 const HERO_CATEGORY_CHIPS = CATEGORIES.slice(0, 5);
-const HERO_MORE_CATEGORIES = CATEGORIES.length - HERO_CATEGORY_CHIPS.length;
+const HERO_MORE_CATEGORY_CHIPS = CATEGORIES.slice(5);
+const HERO_MORE_CATEGORIES = HERO_MORE_CATEGORY_CHIPS.length;
 
 const CATEGORY_IMAGE_ALT: Record<string, string> = {
   wedding: 'Wedding couple holding a bouquet by a lake',
@@ -146,7 +147,30 @@ export default function LandingScreen() {
   const navigate = useNavigate();
   const { isSaved, toggleSave } = useSavedEvents();
   const [term, setTerm] = useState('');
+  const [moreCategoriesOpen, setMoreCategoriesOpen] = useState(false);
+  const moreCategoriesRef = useRef<HTMLDivElement>(null);
   const eventService = useMemo(() => new EventService(), []);
+
+  // Dismiss the "more categories" popover on outside click or Escape.
+  useEffect(() => {
+    if (!moreCategoriesOpen) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (moreCategoriesRef.current && !moreCategoriesRef.current.contains(event.target as Node)) {
+        setMoreCategoriesOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreCategoriesOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [moreCategoriesOpen]);
 
   // Redirect signed-in users hitting / or /landing to /home (section 5.1)
   useEffect(() => {
@@ -208,78 +232,110 @@ export default function LandingScreen() {
           />
         </div>
 
-        {/* Content layer. Two-zone grid on desktop: everything sits in the
-            left 46% column in normal flow and the right zone stays empty for
-            the photo. Below desktop the content stacks under the photo on a
-            solid off-white surface. Empty space passes pointer events through
-            to the carousel. */}
-        <div className="pointer-events-none relative z-10 grid grid-cols-1 bg-[#FAF7FF] px-5 py-6 tablet:px-10 tablet:py-8 desktop:grid-cols-[minmax(0,46%)_minmax(0,1fr)] desktop:items-center desktop:gap-6 desktop:bg-transparent desktop:px-12 desktop:pb-24 desktop:pt-12 wide:px-14">
-          <div className="pointer-events-auto flex min-w-0 flex-col gap-4">
+        {/* Foreground layer. From desktop up this is a transparent two-zone
+            grid: a min(600px, 48%) content column in normal flow plus an empty
+            right zone for the photo. It never clips its children or paints a
+            surface over the photograph. Below desktop the content stacks
+            under the photo on the section's off-white background. */}
+        <div className="eh-hero-foreground pointer-events-none relative z-10 grid grid-cols-1">
+          <div className="pointer-events-auto flex min-w-0 flex-col gap-6 self-center content-center">
             <span className="inline-flex w-fit items-center rounded-pill border border-primary/15 bg-primary-6 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
               Made for Ghana
             </span>
-            <h1
-              className="text-[34px] font-extrabold leading-[1.1] tracking-tight text-[#16111f] tablet:text-[44px]"
-              style={{ textShadow: '0 1px 12px rgba(250, 247, 255, 0.8)' }}
-            >
-              Book, connect, and celebrate{' '}
-              <span className="text-primary">together.</span>
-            </h1>
-            <p
-              className="text-[16px] leading-6 text-[#16111f] tablet:leading-7"
-              style={{ textShadow: '0 1px 12px rgba(250, 247, 255, 0.8)' }}
-            >
-              From weddings and memorials to corporate workshops and parties, discover meaningful gatherings across Ghana or host your own with confidence.
-            </p>
 
-            <form
-              role="search"
-              onSubmit={submitSearch}
-              className="flex w-full items-center gap-2 rounded-full border border-[rgba(109,40,217,0.12)] bg-surface p-1.5 pl-4 shadow-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10"
-            >
-              <SearchNormal size={20} className="pointer-events-none shrink-0 text-textmuted" />
-              <input
-                type="search"
-                value={term}
-                aria-label="Search events, venues, organizers"
-                placeholder="Search events, venues or organizers"
-                onChange={(event) => setTerm(event.target.value)}
-                className="h-11 min-w-0 flex-1 bg-transparent px-1 text-body text-textprimary placeholder:text-neutral focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="h-11 shrink-0 rounded-full bg-primary px-5 text-button font-bold text-white transition-colors duration-200 hover:bg-primarystrong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            <div className="flex flex-col gap-3">
+              <h1
+                className="max-w-[16ch] text-[clamp(2.25rem,4.2vw,3.5rem)] font-extrabold leading-[1.1] tracking-tight text-[#16111f]"
+                style={{ textShadow: '0 1px 12px rgba(250, 247, 255, 0.8)' }}
               >
-                Search
-              </button>
-            </form>
-
-            {/* One non-wrapping row: chips scroll horizontally if the column
-                is narrower than their combined width. */}
-            <div className="no-scrollbar flex flex-nowrap items-center gap-4 overflow-x-auto pb-1">
-              {HERO_CATEGORY_CHIPS.map((category) => {
-                const meta = CATEGORY_META[category];
-                return (
-                  <Link
-                    key={category}
-                    to={`/explore?category=${category}`}
-                    className="shrink-0 whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-textmuted shadow-card transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
-                  >
-                    {meta.label}
-                  </Link>
-                );
-              })}
-              {HERO_MORE_CATEGORIES > 0 && (
-                <Link
-                  to="/explore"
-                  className="shrink-0 whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-primary shadow-card transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6"
-                >
-                  +{HERO_MORE_CATEGORIES} more
-                </Link>
-              )}
+                Book, connect, and celebrate{' '}
+                <span className="text-primary">together.</span>
+              </h1>
+              <p
+                className="max-w-[46ch] text-[16px] leading-6 text-[#16111f] tablet:leading-7"
+                style={{ textShadow: '0 1px 12px rgba(250, 247, 255, 0.8)' }}
+              >
+                From weddings and memorials to corporate workshops and parties, discover meaningful gatherings across Ghana or host your own with confidence.
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-col gap-3">
+              <form
+                role="search"
+                onSubmit={submitSearch}
+                className="flex w-full items-center gap-2 rounded-full border border-[rgba(109,40,217,0.12)] bg-surface p-1.5 pl-4 shadow-card focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10"
+              >
+                <SearchNormal size={20} className="pointer-events-none shrink-0 text-textmuted" />
+                <input
+                  type="search"
+                  value={term}
+                  aria-label="Search events, venues, organizers"
+                  placeholder="Search events, venues or organizers"
+                  onChange={(event) => setTerm(event.target.value)}
+                  className="h-11 min-w-0 flex-1 bg-transparent px-1 text-body text-textprimary placeholder:text-neutral focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="h-11 shrink-0 rounded-full bg-primary px-5 text-button font-bold text-white transition-colors duration-200 hover:bg-primarystrong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                  Search
+                </button>
+              </form>
+
+              <div ref={moreCategoriesRef} className="relative w-full">
+                <div className="eh-hero-chips">
+                  {HERO_CATEGORY_CHIPS.map((category) => {
+                    const meta = CATEGORY_META[category];
+                    return (
+                      <Link
+                        key={category}
+                        to={`/explore?category=${category}`}
+                        className="whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-textmuted shadow-card transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                      >
+                        {meta.label}
+                      </Link>
+                    );
+                  })}
+                  {HERO_MORE_CATEGORIES > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={moreCategoriesOpen}
+                      aria-haspopup="dialog"
+                      aria-controls="hero-more-categories"
+                      onClick={() => setMoreCategoriesOpen((open) => !open)}
+                      className="whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-primary shadow-card transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      +{HERO_MORE_CATEGORIES} more
+                    </button>
+                  )}
+                </div>
+
+                {moreCategoriesOpen && (
+                  <div
+                    id="hero-more-categories"
+                    role="dialog"
+                    aria-label="More categories"
+                    className="absolute left-0 top-full z-30 mt-2 flex max-w-full flex-wrap items-center gap-2 rounded-base border border-[rgba(109,40,217,0.12)] bg-surface p-2 shadow-popover"
+                  >
+                    {HERO_MORE_CATEGORY_CHIPS.map((category) => {
+                      const meta = CATEGORY_META[category];
+                      return (
+                        <Link
+                          key={category}
+                          to={`/explore?category=${category}`}
+                          onClick={() => setMoreCategoriesOpen(false)}
+                          className="whitespace-nowrap rounded-full border border-[rgba(109,40,217,0.12)] bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-textmuted transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          {meta.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" icon={<UserAdd size={18} />} onClick={() => navigate('/signup')}>
                 Get started
               </Button>
@@ -292,7 +348,7 @@ export default function LandingScreen() {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-3">
               {[
                 { label: 'Discover', value: 'Local events' },
                 { label: 'Pay', value: 'MoMo & card' },
@@ -300,12 +356,12 @@ export default function LandingScreen() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-base border border-[rgba(109,40,217,0.12)] bg-surface px-3 py-2.5 text-center shadow-card"
+                  className="flex h-14 flex-col items-center justify-center rounded-base border border-[rgba(109,40,217,0.12)] bg-surface px-2 text-center"
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary tablet:text-[11px]">
+                  <p className="text-[10px] font-bold uppercase leading-none tracking-[0.08em] text-primary">
                     {item.label}
                   </p>
-                  <p className="mt-0.5 text-caption font-semibold text-textprimary">{item.value}</p>
+                  <p className="mt-1 text-[11px] font-semibold leading-none text-textprimary">{item.value}</p>
                 </div>
               ))}
             </div>

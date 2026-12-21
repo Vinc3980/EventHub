@@ -281,6 +281,63 @@ select {
   .eh-hero-kenburns { animation: none; }
 }
 
+/* Landing hero foreground: transparent layout shell with the hero's own
+   horizontal padding. From desktop up it is a two-zone grid with a
+   min(600px, 48%) content column, vertically centred content, and a
+   reserved bottom band for the carousel controls (>=32px clear space). */
+.eh-hero-foreground {
+  padding-inline: clamp(24px, 5vw, 72px);
+  padding-block: clamp(48px, 6vw, 72px);
+  background: transparent;
+  border: 0;
+}
+@media (min-width: 1024px) {
+  .eh-hero-foreground {
+    grid-template-columns: min(600px, 48%) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    column-gap: 24px;
+    min-height: clamp(560px, 80vh, 760px);
+    padding-bottom: max(clamp(48px, 6vw, 72px), 96px);
+  }
+}
+
+/* Landing hero category chips. From 640px up they wrap into at most two
+   rows with no clipping or scrolling. On phones they become a snap-scrolling
+   row with a hidden scrollbar and a right-edge fade hint. */
+.eh-hero-chips {
+  display: flex;
+  width: 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-right: 28px;
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+}
+.eh-hero-chips::-webkit-scrollbar {
+  display: none;
+}
+.eh-hero-chips > * {
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+@media (min-width: 640px) {
+  .eh-hero-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-right: 0;
+    scroll-snap-type: none;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
 .motion-interactive {
   transition: transform var(--motion-fast) ease, box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
 }

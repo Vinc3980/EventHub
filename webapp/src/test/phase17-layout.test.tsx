@@ -43,31 +43,58 @@ describe('landing hero background carousel', () => {
     expect(carousel.className).toContain('h-full');
     expect(carousel.className).not.toMatch(/\baspect-/);
 
-    // Heading, search and auth actions live in a separate foreground layer
-    // stacked above the backdrop, laid out as a two-zone desktop grid with
-    // an empty right zone for the photograph.
+    // Heading, search and auth actions live in a transparent foreground
+    // layout shell: a two-zone desktop grid (CSS class) with an empty right
+    // zone for the photograph and no clipping/background/border of its own.
     const foreground = heading.closest('div.relative.z-10') as HTMLElement | null;
     expect(foreground).not.toBeNull();
     expect(hero.contains(foreground)).toBe(true);
     expect(foreground?.className).toContain('pointer-events-none');
     expect(foreground?.className).toContain('grid');
-    expect(foreground?.className).toContain(
-      'desktop:grid-cols-[minmax(0,46%)_minmax(0,1fr)]',
-    );
+    expect(foreground?.className).toContain('eh-hero-foreground');
+    expect(foreground?.className).not.toMatch(/(?:^|\s)bg-/);
+    expect(foreground?.className).not.toMatch(/(?:^|\s)border(?:\s|$)/);
+    expect(foreground?.className).not.toMatch(/(?:^|\s)(?:overflow|backdrop-blur)/);
     expect(foreground?.contains(carousel)).toBe(false);
     expect(within(foreground as HTMLElement).getByRole('search')).toBeInTheDocument();
     expect(within(foreground as HTMLElement).getByRole('button', { name: 'Get started' })).toBeInTheDocument();
     expect(within(foreground as HTMLElement).getByRole('button', { name: 'Log in' })).toBeInTheDocument();
 
     // Left zone stacks content in normal flow only: no absolutely positioned
-    // descendants (which is what used to cause overlaps).
+    // descendants, no overflow clipping, backdrop-filter, background or border.
     const leftZone = foreground?.firstElementChild as HTMLElement;
     expect(leftZone.className).toContain('pointer-events-auto');
     expect(leftZone.className).toContain('flex-col');
-    expect(leftZone.className).toContain('gap-4');
+    expect(leftZone.className).toContain('gap-6');
+    expect(leftZone.className).toContain('content-center');
+    expect(leftZone.className).not.toMatch(/(?:^|\s)bg-/);
+    expect(leftZone.className).not.toMatch(/(?:^|\s)border(?:\s|$)/);
+    expect(leftZone.className).not.toMatch(/(?:^|\s)overflow-/);
+    expect(leftZone.className).not.toMatch(/backdrop-blur/);
     const absoluteClass = /(?:^|\s)absolute(?:\s|$)/;
     for (const node of leftZone.querySelectorAll('*')) {
       expect(node.getAttribute('class') ?? '').not.toMatch(absoluteClass);
+    }
+
+    // Headline and paragraph sizing/measure per the hero type rhythm.
+    const headline = within(leftZone).getByRole('heading', { level: 1 });
+    expect(headline.className).toContain('max-w-[16ch]');
+    expect(headline.className).toContain('text-[clamp(2.25rem,4.2vw,3.5rem)]');
+    const paragraph = leftZone.querySelector('p') as HTMLElement;
+    expect(paragraph.className).toContain('max-w-[46ch]');
+    // Groups are separated by 24px and internal pairs by 12px.
+    const headlineGroup = headline.parentElement as HTMLElement;
+    expect(headlineGroup.className).toContain('gap-3');
+    const searchGroup = leftZone.querySelector('[role="search"]')?.parentElement as HTMLElement;
+    expect(searchGroup.className).toContain('gap-3');
+    const ctaGroup = within(leftZone).getByRole('button', { name: 'Get started' }).parentElement as HTMLElement;
+    expect(ctaGroup.className).toContain('gap-3');
+    // Compact single-row tiles (~56px tall).
+    const tiles = leftZone.lastElementChild as HTMLElement;
+    expect(tiles.className).toContain('grid-cols-3');
+    expect(tiles.className).toContain('gap-3');
+    for (const tile of [...tiles.children]) {
+      expect((tile as HTMLElement).className).toContain('h-14');
     }
 
     // Right zone is an empty placeholder.
@@ -85,17 +112,31 @@ describe('landing hero background carousel', () => {
     expect(scrim?.className).toContain('hidden');
     expect(scrim?.className).toContain('desktop:block');
 
-    // Category chips stay on one row: first five plus a "+3 more" overflow.
-    const chips = leftZone.querySelector('[role="search"] + div') as HTMLElement;
-    expect(chips.className).toContain('flex-nowrap');
-    expect(chips.className).not.toContain('flex-wrap');
+    // Category chips: first five links plus a "+3 more" popover trigger that
+    // reveals Sports, Religious and Other. The row wraps (no desktop scroll).
+    const chips = leftZone.querySelector('.eh-hero-chips') as HTMLElement;
+    expect(chips.className).not.toContain('overflow-x-auto');
     const chipLinks = within(chips).getAllByRole('link');
-    expect(chipLinks).toHaveLength(6);
-    expect(chipLinks[5]).toHaveTextContent('+3 more');
+    expect(chipLinks).toHaveLength(5);
     for (const chip of chipLinks) {
       expect(chip.className).toContain('border-[rgba(109,40,217,0.12)]');
       expect(chip.className).toContain('bg-surface');
+      expect(chip.className).toContain('whitespace-nowrap');
     }
+    const moreButton = within(chips).getByRole('button', { name: '+3 more' });
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    expect(moreButton).toHaveAttribute('aria-controls', 'hero-more-categories');
+    expect(screen.queryByRole('dialog', { name: 'More categories' })).not.toBeInTheDocument();
+    fireEvent.click(moreButton);
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
+    const moreDialog = screen.getByRole('dialog', { name: 'More categories' });
+    expect(within(moreDialog).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Sports',
+      'Religious',
+      'Other',
+    ]);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'More categories' })).not.toBeInTheDocument();
 
     // Active slide gets Ken Burns, full-opacity image with object-cover and
     // right-biased object-position.
@@ -194,6 +235,34 @@ describe('hero enhancement CSS tokens', () => {
     expect(css).toMatch(/\.eh-hero-kenburns\s*\{[^}]*animation:\s*eh-hero-kenburns 8s linear both;/);
     expect(css).toMatch(/@keyframes eh-hero-kenburns\s*\{[^}]*from\s*\{\s*transform:\s*scale\(1\);\s*\}[^}]*to\s*\{\s*transform:\s*scale\(1\.06\);\s*\}/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.eh-hero-kenburns\s*\{\s*animation:\s*none;\s*\}/);
+  });
+
+  it('lays out the hero foreground with a min(600px, 48%) column and reserved control band', () => {
+    const foreground = css.match(/\.eh-hero-foreground\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(foreground).toContain('padding-inline: clamp(24px, 5vw, 72px);');
+    expect(foreground).toContain('padding-block: clamp(48px, 6vw, 72px);');
+    expect(foreground).toContain('background: transparent;');
+    expect(foreground).toContain('border: 0;');
+    const desktopBlock = css.match(/@media \(min-width: 1024px\)\s*\{\s*\.eh-hero-foreground\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(desktopBlock).toContain('grid-template-columns: min(600px, 48%) minmax(0, 1fr);');
+    expect(desktopBlock).toContain('align-content: center;');
+    expect(desktopBlock).toContain('min-height: clamp(560px, 80vh, 760px);');
+    expect(desktopBlock).toContain('padding-bottom: max(clamp(48px, 6vw, 72px), 96px);');
+    expect(css).not.toMatch(/\.eh-hero-foreground\s*\{[^}]*overflow:\s*hidden/);
+  });
+
+  it('wraps hero chips from 640px up and snap-scrolls with a fade mask on phones', () => {
+    const base = css.match(/\.eh-hero-chips\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(base).toContain('gap: 8px 10px;');
+    expect(base).toContain('overflow-x: auto;');
+    expect(base).toContain('scroll-snap-type: x proximity;');
+    expect(base).toContain('scrollbar-width: none;');
+    expect(base).toContain('mask-image: linear-gradient(to right');
+    expect(css).toMatch(/\.eh-hero-chips::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
+    const wrapBlock = css.match(/@media \(min-width: 640px\)\s*\{\s*\.eh-hero-chips\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(wrapBlock).toContain('flex-wrap: wrap;');
+    expect(wrapBlock).toContain('overflow-x: visible;');
+    expect(wrapBlock).toContain('mask-image: none;');
   });
 });
 
