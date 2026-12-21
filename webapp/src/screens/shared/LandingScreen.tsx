@@ -181,11 +181,38 @@ export default function LandingScreen() {
 
   return (
     <div className="animate-fadeup space-y-12">
-            {/* ---- Hero --------------------------------------------------------- */}
-      <section className="relative -mx-4 -mt-4 overflow-hidden rounded-[24px] border border-border bg-surface tablet:-mx-6">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_10%_10%,rgba(109,40,217,0.10),transparent_70%),radial-gradient(ellipse_40%_50%_at_90%_20%,rgba(139,92,246,0.10),transparent_70%)]" aria-hidden="true" />
-        <div className="relative grid grid-cols-1 items-center gap-5 px-6 py-6 tablet:gap-8 tablet:px-10 tablet:py-12 desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] desktop:gap-10 wide:px-12">
-          <div className="min-w-0 max-w-[680px]">
+      {/* ---- Hero --------------------------------------------------------- */}
+      <section
+        aria-label="EventHub introduction"
+        className="relative isolate -mx-4 -mt-4 overflow-hidden rounded-[24px] border border-border bg-neutralbg tablet:-mx-6"
+      >
+        {/* Full-bleed carousel backdrop. The carousel fills the hero section
+            itself and fades behind the foreground content instead of sitting
+            in a separate column. */}
+        <div className="absolute inset-0 z-0">
+          <HeroCarousel
+            slides={HERO_SLIDES}
+            ariaLabel="Event experiences on EventHub"
+            variant="background"
+            scrim={
+              <>
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[linear-gradient(180deg,rgba(252,250,253,0.87)_0%,rgba(252,250,253,0.84)_58%,rgba(252,250,253,0.95)_100%)] desktop:bg-[linear-gradient(90deg,rgba(252,250,253,0.97)_0%,rgba(252,250,253,0.95)_36%,rgba(252,250,253,0.8)_58%,rgba(252,250,253,0.4)_80%,rgba(252,250,253,0.2)_100%)]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 hidden w-[46%] bg-[radial-gradient(ellipse_at_left,rgba(109,40,217,0.10),transparent_70%)] desktop:block"
+                />
+              </>
+            }
+          />
+        </div>
+
+        {/* Foreground layer. The wrapper lets pointer events pass through the
+            empty area to the carousel controls docked at the bottom. */}
+        <div className="pointer-events-none relative z-10 flex min-h-[520px] flex-col justify-center px-6 pb-20 pt-8 tablet:px-10 tablet:pb-24 tablet:pt-12 desktop:min-h-[560px] desktop:px-12 desktop:py-14 wide:px-14">
+          <div className="pointer-events-auto min-w-0 max-w-[680px]">
             <span className="inline-flex items-center rounded-pill border border-primary/15 bg-primary-6 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
               Made for Ghana
             </span>
@@ -205,7 +232,7 @@ export default function LandingScreen() {
                 aria-label="Search events, venues, organizers"
                 placeholder="Search events, venues or organizers"
                 onChange={(event) => setTerm(event.target.value)}
-                className="h-14 w-full rounded-full border border-border bg-surface pl-12 pr-32 text-body text-textprimary shadow-card placeholder:text-neutral focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+                className="h-14 w-full rounded-full border border-border bg-surface/95 pl-12 pr-32 text-body text-textprimary shadow-card backdrop-blur-sm placeholder:text-neutral focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
               />
               <button
                 type="submit"
@@ -222,7 +249,7 @@ export default function LandingScreen() {
                   <Link
                     key={category}
                     to={`/explore?category=${category}`}
-                    className="shrink-0 whitespace-nowrap rounded-full border border-border bg-background px-3.5 py-1.5 text-[13px] font-semibold text-textmuted transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                    className="shrink-0 whitespace-nowrap rounded-full border border-border bg-surface/85 px-3.5 py-1.5 text-[13px] font-semibold text-textmuted backdrop-blur-sm transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
                   >
                     {meta.label}
                   </Link>
@@ -237,41 +264,41 @@ export default function LandingScreen() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="inline-flex h-12 items-center justify-center rounded-base border border-border bg-surface px-6 text-button font-bold text-textprimary transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
+                className="inline-flex h-12 items-center justify-center rounded-base border border-border bg-surface/90 px-6 text-button font-bold text-textprimary backdrop-blur-sm transition-colors duration-200 hover:border-primary/30 hover:bg-primary-6 hover:text-primary"
               >
                 Log in
               </button>
             </div>
-          </div>
 
-          <div className="relative mx-auto w-full min-w-0 max-w-[560px]">
-            <div className="overflow-hidden rounded-[20px] border border-border bg-surfaceMuted shadow-card">
-              <HeroCarousel slides={HERO_SLIDES} ariaLabel="Event experiences on EventHub" />
-              <div className="grid grid-cols-3 gap-px border-t border-border bg-border">
-                {[
-                  { label: 'Discover', value: 'Local events' },
-                  { label: 'Pay', value: 'MoMo & card' },
-                  { label: 'Host', value: 'With confidence' },
-                ].map((item) => (
-                  <div key={item.label} className="bg-surface px-4 py-3 text-center">
-                    <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-primary">{item.label}</p>
-                    <p className="mt-1 text-caption font-semibold text-textprimary">{item.value}</p>
-                  </div>
-                ))}
-              </div>
+            <div className="mt-7 grid max-w-[560px] grid-cols-3 gap-2">
+              {[
+                { label: 'Discover', value: 'Local events' },
+                { label: 'Pay', value: 'MoMo & card' },
+                { label: 'Host', value: 'With confidence' },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-base border border-white/70 bg-surface/80 px-3 py-2.5 text-center shadow-card backdrop-blur-sm"
+                >
+                  <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-primary tablet:text-[11px]">
+                    {item.label}
+                  </p>
+                  <p className="mt-0.5 text-caption font-semibold text-textprimary">{item.value}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-{/* ---- Quick links --------------------------------------------------- */}
-      <section aria-label="Quick links" className="-my-4">
-        <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 tablet:-mx-6 tablet:px-6 wide:px-8">
+{/* ---- Quick event filters ------------------------------------------- */}
+      <section aria-label="Event filters" className="relative z-10">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           {QUICK_LINKS.map(({ to, label, icon: Icon }) => (
             <Link
               key={to}
               to={to}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-pill border border-border bg-surface px-4 text-[13px] font-semibold text-textmuted shadow-card transition-colors duration-200 hover:border-primary hover:text-primary"
+              className="inline-flex h-10 items-center gap-2 rounded-pill border border-border bg-surface px-4 text-[13px] font-semibold text-textmuted shadow-card transition-colors duration-200 hover:border-primary hover:text-primary"
             >
               <Icon size={16} />
               {label}

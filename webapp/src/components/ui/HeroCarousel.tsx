@@ -1,13 +1,20 @@
 /**
- * HeroCarousel — the visual half of the public landing hero.
+ * HeroCarousel — event photography carousel for the public landing hero.
  *
- * A small, self-contained image carousel built for event photography:
+ * Supports two presentations from the same state machine:
+ *  - `panel` (default): a standalone visual card with a fixed aspect ratio,
+ *    captions and arrows on the sides;
+ *  - `background`: fills a positioned parent as the hero backdrop, hiding
+ *    captions and moving the controls into a single bottom bar so the
+ *    foreground hero content stays clear. A `scrim` slot lets the hero layer
+ *    a contrast overlay between the photographs and the controls.
+ *
+ * Behaviour in both modes:
  *  - fades between slides (no zoom), advancing every few seconds;
  *  - pauses while hovered, focused, touched, or explicitly paused;
  *  - supports arrows, dots, keyboard arrows and touch swiping;
  *  - honours `prefers-reduced-motion` by disabling auto-advance entirely;
- *  - eager-loads the first image and lazy-loads the rest;
- *  - keeps a fixed aspect ratio so the hero never shifts while loading.
+ *  - eager-loads the first image and lazy-loads the rest.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft2, ArrowRight2, Pause, Play } from 'iconsax-react';
@@ -18,9 +25,9 @@ export interface HeroSlide {
   /** Public asset path, e.g. `/seed/images/wedding-ceremony-confetti.webp`. */
   src: string;
   alt: string;
-  /** Short label shown over the photograph. */
+  /** Short label shown over the photograph (panel variant only). */
   caption?: string;
-  /** Small uppercase kicker above the caption (e.g. "Wedding"). */
+  /** Small uppercase kicker above the caption (panel variant only). */
   eyebrow?: string;
   /** CSS object-position used to keep subjects in frame when cropping. */
   position?: string;
@@ -28,10 +35,14 @@ export interface HeroSlide {
 
 interface HeroCarouselProps {
   slides: HeroSlide[];
-  /** Auto-advance delay. Defaults to 6s (within the requested 5–7s window). */
+  /** Auto-advance delay. Defaults to 6s (within the requested 5-7s window). */
   intervalMs?: number;
   ariaLabel?: string;
   className?: string;
+  /** `background` stretches to fill the parent and docks controls at the bottom. */
+  variant?: 'panel' | 'background';
+  /** Contrast overlay rendered above the slides but below the controls. */
+  scrim?: ReactNode;
   /** Optional slot rendered above the photograph (e.g. a badge). */
   children?: ReactNode;
 }
@@ -43,6 +54,8 @@ export function HeroCarousel({
   intervalMs = 6000,
   ariaLabel = 'Event images',
   className = '',
+  variant = 'panel',
+  scrim,
   children,
 }: HeroCarouselProps) {
   const [index, setIndex] = useState(0);
@@ -53,6 +66,7 @@ export function HeroCarousel({
   const reduced = usePrefersReducedMotion();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const count = slides.length;
+  const background = variant === 'background';
 
   const goTo = useCallback(
     (next: number) => {
@@ -112,6 +126,32 @@ export function HeroCarousel({
   const paused = reduced || userPaused || hovered || focused || touching;
   const active = slides[index];
 
+  const renderIndicators = (onLight: boolean) => (
+    <div className="flex items-center gap-1.5">
+      {slides.map((slide, slideIndex) => {
+        const isActive = slideIndex === index;
+        return (
+          <button
+            key={`dot-${slide.src}-${slideIndex}`}
+            type="button"
+            aria-label={`Show image ${slideIndex + 1}: ${slide.caption ?? slide.alt}`}
+            aria-current={isActive ? 'true' : undefined}
+            onClick={() => goTo(slideIndex)}
+            className={`h-1.5 rounded-full transition-[width,background-color] duration-200 focus:outline-none focus-visible:ring-2 motion-reduce:transition-none ${
+              onLight
+                ? `focus-visible:ring-primary ${
+                    isActive ? 'w-6 bg-primary' : 'w-1.5 bg-primary/25 hover:bg-primary/50'
+                  }`
+                : `focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 ${
+                    isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/90'
+                  }`
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
+
   return (
     <div
       role="region"
@@ -128,7 +168,11 @@ export function HeroCarousel({
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchCancel}
-      className={`group relative isolate aspect-[16/10] w-full overflow-hidden bg-neutralbg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 tablet:aspect-[16/11] desktop:aspect-[4/3] ${className}`}
+      className={`group relative isolate w-full overflow-hidden bg-neutralbg outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 ${
+        background
+          ? 'h-full'
+          : 'aspect-[16/10] tablet:aspect-[16/11] desktop:aspect-[4/3]'
+      } ${className}`}
     >
       {children}
 
@@ -154,11 +198,13 @@ export function HeroCarousel({
               className="h-full w-full select-none object-cover"
               style={{ objectPosition: slide.position ?? 'center' }}
             />
-            <div
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(18,12,32,0.82)_0%,rgba(18,12,32,0.28)_42%,rgba(18,12,32,0)_68%)]"
-              aria-hidden="true"
-            />
-            {(slide.caption || slide.eyebrow) && (
+            {!background && (
+              <div
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(18,12,32,0.82)_0%,rgba(18,12,32,0.28)_42%,rgba(18,12,32,0)_68%)]"
+                aria-hidden="true"
+              />
+            )}
+            {!background && (slide.caption || slide.eyebrow) && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-5 pb-5 pr-24 text-white tablet:px-6 tablet:pb-6">
                 {slide.eyebrow && (
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">
@@ -176,60 +222,101 @@ export function HeroCarousel({
         );
       })}
 
-      {/* Arrows ---------------------------------------------------------- */}
-      {count > 1 && (
-        <>
-          <button
-            type="button"
-            aria-label="Previous event image"
-            onClick={goPrev}
-            className="absolute left-3 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 tablet:left-4"
-          >
-            <ArrowLeft2 size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Next event image"
-            onClick={goNext}
-            className="absolute right-3 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 tablet:right-4"
-          >
-            <ArrowRight2 size={18} />
-          </button>
-        </>
+      {background && scrim && (
+        <div className="pointer-events-none absolute inset-0 z-[15]">{scrim}</div>
       )}
 
-      {/* Auto-play toggle (hidden when motion is reduced) ---------------- */}
-      {count > 1 && !reduced && (
-        <button
-          type="button"
-          aria-label={userPaused ? 'Play automatic slideshow' : 'Pause automatic slideshow'}
-          aria-pressed={userPaused}
-          onClick={() => setUserPaused((value) => !value)}
-          className="absolute right-3 top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white tablet:right-4 tablet:top-4"
-        >
-          {userPaused ? <Play size={14} variant="Bold" /> : <Pause size={14} variant="Bold" />}
-        </button>
-      )}
-
-      {/* Indicators ------------------------------------------------------ */}
-      {count > 1 && (
-        <div className="absolute bottom-5 right-5 z-20 flex items-center gap-1.5 tablet:bottom-6 tablet:right-6">
-          {slides.map((slide, slideIndex) => {
-            const isActive = slideIndex === index;
-            return (
+      {background ? (
+        count > 1 && (
+          <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 px-4 pb-4 tablet:px-6 tablet:pb-5">
+            <div className="flex items-center gap-1.5 rounded-pill border border-border/70 bg-surface/85 px-2.5 py-2 shadow-card backdrop-blur-sm">
+              {renderIndicators(true)}
+            </div>
+            <div className="flex items-center gap-1.5">
               <button
-                key={`dot-${slide.src}-${slideIndex}`}
                 type="button"
-                aria-label={`Show image ${slideIndex + 1}: ${slide.caption ?? slide.alt}`}
-                aria-current={isActive ? 'true' : undefined}
-                onClick={() => goTo(slideIndex)}
-                className={`h-1.5 rounded-full transition-[width,background-color] duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 motion-reduce:transition-none ${
-                  isActive ? 'w-6 bg-white' : 'w-1.5 bg-white/55 hover:bg-white/90'
-                }`}
-              />
-            );
-          })}
-        </div>
+                aria-label="Previous event image"
+                onClick={goPrev}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-surface/85 text-textprimary shadow-card backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+              >
+                <ArrowLeft2 size={16} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next event image"
+                onClick={goNext}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-surface/85 text-textprimary shadow-card backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+              >
+                <ArrowRight2 size={16} />
+              </button>
+              {!reduced && (
+                <button
+                  type="button"
+                  aria-label={
+                    userPaused ? 'Play automatic slideshow' : 'Pause automatic slideshow'
+                  }
+                  aria-pressed={userPaused}
+                  onClick={() => setUserPaused((value) => !value)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-surface/85 text-textprimary shadow-card backdrop-blur-sm transition-colors duration-150 hover:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {userPaused ? (
+                    <Play size={14} variant="Bold" />
+                  ) : (
+                    <Pause size={14} variant="Bold" />
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      ) : (
+        <>
+          {/* Arrows -------------------------------------------------------- */}
+          {count > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous event image"
+                onClick={goPrev}
+                className="absolute left-3 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 tablet:left-4"
+              >
+                <ArrowLeft2 size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next event image"
+                onClick={goNext}
+                className="absolute right-3 top-1/2 z-20 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-[background-color,transform] duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-95 tablet:right-4"
+              >
+                <ArrowRight2 size={18} />
+              </button>
+            </>
+          )}
+
+          {/* Auto-play toggle (hidden when motion is reduced) -------------- */}
+          {count > 1 && !reduced && (
+            <button
+              type="button"
+              aria-label={userPaused ? 'Play automatic slideshow' : 'Pause automatic slideshow'}
+              aria-pressed={userPaused}
+              onClick={() => setUserPaused((value) => !value)}
+              className="absolute right-3 top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/40 bg-black/25 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-black/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-white tablet:right-4 tablet:top-4"
+            >
+              {userPaused ? (
+                <Play size={14} variant="Bold" />
+              ) : (
+                <Pause size={14} variant="Bold" />
+              )}
+            </button>
+          )}
+
+          {/* Indicators ---------------------------------------------------- */}
+          {count > 1 && (
+            <div className="absolute bottom-5 right-5 z-20 flex items-center gap-1.5 tablet:bottom-6 tablet:right-6">
+              {renderIndicators(false)}
+            </div>
+          )}
+        </>
       )}
 
       {/* Screen-reader status: polite only when the carousel is paused. --- */}

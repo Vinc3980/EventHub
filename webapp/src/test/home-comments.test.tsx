@@ -88,7 +88,7 @@ describe('home comment icon toggle', () => {
 });
 
 describe('home comments rail collapse (wide layout)', () => {
-  it('keeps the feed navigation and comments panel in normal document flow', async () => {
+  it('pins the feed navigation and comments panel and scrolls comments internally', async () => {
     resizeTo(1440);
     await renderHome();
     expect(await screen.findByRole('heading', HEADING)).toBeInTheDocument();
@@ -99,14 +99,25 @@ describe('home comments rail collapse (wide layout)', () => {
     const railInner = rail.firstElementChild as HTMLElement;
     const panelFrame = panel.parentElement as HTMLElement;
 
-    // Sidebar and comments panel scroll with the document: no sticky/fixed
-    // positioning, and no viewport-sized wrapper around the desktop thread.
-    const pinned = /(?:^|\s)(?:[a-z-]+:)*(?:sticky|fixed)(?:\s|$)/;
-    expect(leftNav.className).not.toMatch(pinned);
-    expect(rail.className).not.toMatch(pinned);
-    expect(railInner.className).not.toMatch(pinned);
-    expect(panel.className).not.toContain('h-full');
-    expect(panelFrame.className).not.toMatch(/\bh-\[|calc\(100vh/);
+    // Both rails stick below the top navigation and are bounded by the
+    // viewport height (see `.eh-sticky-rail` in global.css).
+    expect(leftNav.className).toContain('eh-sticky-rail');
+    expect(leftNav.className).toContain('overflow-y-auto');
+    expect(rail.className).toContain('eh-sticky-rail');
+    expect(railInner.className).toContain('max-h-[inherit]');
+    expect(panelFrame.className).toContain('max-h-[inherit]');
+    expect(panelFrame.className).toContain('overflow-hidden');
+    expect(panel.className).toContain('min-h-0');
+    expect(panel.className).toContain('flex-1');
+
+    // The comment list is its own scroll container so the composer stays
+    // reachable at the bottom of the panel.
+    const list = panel.querySelector('[data-comments-list="true"]') as HTMLElement;
+    expect(list).not.toBeNull();
+    expect(list.className).toContain('min-h-0');
+    expect(list.className).toContain('flex-1');
+    expect(list.className).toContain('overflow-y-auto');
+    expect(screen.getByLabelText('Write a comment')).toBeInTheDocument();
   }, 30_000);
 
   it('collapses, keeps the thread mounted with its draft, and reopens', async () => {

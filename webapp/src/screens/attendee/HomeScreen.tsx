@@ -696,7 +696,7 @@ export default function HomeScreen() {
     <div className="animate-fadeup">
       {/* Immersive, dark social workspace. The surrounding app and top nav
           keep their light EventHub branding. */}
-      <div className="relative overflow-hidden rounded-lg bg-feedcanvas p-3 tablet:p-4 desktop:p-5">
+      <div className="relative overflow-clip rounded-lg bg-feedcanvas p-3 tablet:p-4 desktop:p-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary/15 to-transparent"
@@ -733,7 +733,10 @@ export default function HomeScreen() {
           {/* Compact vertical navigation (horizontal scroller on phones).
               Phones get navigation from the bottom tabs and Menu drawer, so the
               in-feed rail stays out of the way of the media. */}
-          <aside aria-label="Feed navigation" className="hidden tablet:block">
+          <aside
+            aria-label="Feed navigation"
+            className="eh-sticky-rail no-scrollbar hidden overflow-y-auto tablet:block"
+          >
             <nav className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 pb-1 tablet:mx-0 tablet:flex-col tablet:gap-1 tablet:overflow-visible tablet:px-0 tablet:pb-0">
               {navItems.map((item) => (
                 <FeedNavItem key={item.id} item={item} active={isNavItemActive(item)} onTab={setTab} />
@@ -832,25 +835,25 @@ export default function HomeScreen() {
               ref={commentsRail}
               aria-label="Comments panel"
               aria-hidden={!commentsOpen}
-              className={`hidden shrink-0 overflow-clip transition-[width,opacity,padding] duration-300 ease-out wide:block ${
+              className={`eh-sticky-rail hidden shrink-0 overflow-clip transition-[width,opacity,padding] duration-300 ease-out wide:block ${
                 commentsOpen
                   ? 'w-[320px] pl-4 opacity-100 ultrawide:w-[360px] ultrawide:pl-5'
                   : 'pointer-events-none w-0 pl-0 opacity-0'
               }`}
             >
-              <div className="w-[304px] ultrawide:w-[340px]">
+              <div className="flex max-h-[inherit] w-[304px] flex-col ultrawide:w-[340px]">
                 {selectedPostId ? (
-                  <div className="overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark">
+                  <div className="flex max-h-[inherit] flex-col overflow-hidden rounded-lg border border-feedborder bg-feedsurface shadow-dark">
                     <CommentsPanel
                       postId={selectedPostId}
-                      className=""
+                      className="min-h-0 flex-1"
                       tone="dark"
                       closeLabel="Collapse comments"
                       onClose={() => setCommentsOpen(false)}
                     />
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-4 overflow-y-auto">
                     {/* Fallback placeholder text strictly required by test contract */}
                     <div className="rounded-lg border border-border bg-surface p-4 shadow-card">
                       <p className="text-center text-body text-textmuted">

@@ -251,8 +251,14 @@ export default function ExploreScreen() {
         />
       </div>
 
-      <div className="sticky top-14 z-30 -mx-4 mt-3 border-b border-border bg-background/95 px-4 py-2 backdrop-blur tablet:-mx-6 tablet:top-[72px] tablet:px-6 wide:px-8">
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+      {/* Sticky shortcut/filter bar: pins directly below the top chrome
+          (CompactTopBar below 1024px, TopNav above) and stays independently
+          scrollable on narrow screens. */}
+      <div className="sticky top-[var(--navbar-height)] z-30 -mx-4 mt-3 border-b border-border bg-background/95 px-4 py-2 backdrop-blur tablet:-mx-6 tablet:px-6 wide:px-8">
+        <nav
+          aria-label="Explore shortcuts"
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
+        >
           <FilterChip
             selected={!peopleOnly && category === 'all'}
             onClick={() => patch({ category: null, people: null })}
@@ -348,7 +354,7 @@ export default function ExploreScreen() {
               <Sort size={16} />
             </button>
           </span>
-        </div>
+        </nav>
 
         <div className="mt-1 flex items-center justify-between gap-3">
           <p className="min-w-0 truncate text-caption text-textmuted">{sectionTitle}</p>

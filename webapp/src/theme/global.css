@@ -27,7 +27,10 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* `clip` prevents horizontal overflow without turning <body> into a scroll
+     container, which would break `position: sticky` descendants. */
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Focus ring — brand violet, never removed */
@@ -51,10 +54,17 @@ body {
 :root {
   --eh-gutter: 16px;
   --eh-page-max: 1440px;
+  /* Height of the sticky top chrome: CompactTopBar (<1024px) or TopNav. */
+  --navbar-height: 56px;
 }
 @media (min-width: 768px) {
   :root {
     --eh-gutter: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --navbar-height: 72px;
   }
 }
 @media (min-width: 1280px) {
@@ -86,6 +96,20 @@ body {
   max-width: var(--eh-page-max);
   padding-left: var(--eh-gutter);
   padding-right: var(--eh-gutter);
+}
+
+/*
+ * Sticky in-page rails (feed navigation, comments panel). They pin below the
+ * sticky top navigation and are bounded by the visible viewport so any inner
+ * list can scroll on its own. Ancestors must not use `overflow: hidden`,
+ * `auto` or `scroll`, or sticky positioning resolves against that ancestor.
+ */
+.eh-sticky-rail {
+  position: sticky;
+  top: calc(var(--navbar-height) + 16px);
+  align-self: start;
+  max-height: calc(100vh - var(--navbar-height) - 32px);
+  max-height: calc(100dvh - var(--navbar-height) - 32px);
 }
 
 /*
