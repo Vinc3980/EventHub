@@ -2,6 +2,8 @@
  * Phase 17 layout contracts:
  *  - landing hero carousel is a full-bleed background layer behind the hero
  *    content (not a side column), with its controls still reachable;
+ *  - the hero foreground stays transparent and unclipped, and after phase 18
+ *    shows only heading, description, search and the two auth actions;
  *  - landing quick filters are centered and wrap cleanly;
  *  - Explore shortcut navigation is independently sticky below the top chrome
  *    with no overflow-clipping ancestor defeating `position: sticky`.
@@ -85,8 +87,7 @@ describe('landing hero background carousel', () => {
     // Groups are separated by 24px and internal pairs by 12px.
     const headlineGroup = headline.parentElement as HTMLElement;
     expect(headlineGroup.className).toContain('gap-3');
-    const searchGroup = leftZone.querySelector('[role="search"]')?.parentElement as HTMLElement;
-    expect(searchGroup.className).toContain('gap-3');
+    const searchGroup = leftZone.querySelector('[role="search"]') as HTMLElement;
     const ctaGroup = within(leftZone).getByRole('button', { name: 'Get started' }).parentElement as HTMLElement;
     expect(ctaGroup.className).toContain('gap-3');
     // Compact single-row tiles (~56px tall).
@@ -112,31 +113,31 @@ describe('landing hero background carousel', () => {
     expect(scrim?.className).toContain('hidden');
     expect(scrim?.className).toContain('desktop:block');
 
-    // Category chips: first five links plus a "+3 more" popover trigger that
-    // reveals Sports, Religious and Other. The row wraps (no desktop scroll).
-    const chips = leftZone.querySelector('.eh-hero-chips') as HTMLElement;
-    expect(chips.className).not.toContain('overflow-x-auto');
-    const chipLinks = within(chips).getAllByRole('link');
-    expect(chipLinks).toHaveLength(5);
-    for (const chip of chipLinks) {
-      expect(chip.className).toContain('border-[rgba(109,40,217,0.12)]');
-      expect(chip.className).toContain('bg-surface');
-      expect(chip.className).toContain('whitespace-nowrap');
-    }
-    const moreButton = within(chips).getByRole('button', { name: '+3 more' });
-    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
-    expect(moreButton).toHaveAttribute('aria-controls', 'hero-more-categories');
-    expect(screen.queryByRole('dialog', { name: 'More categories' })).not.toBeInTheDocument();
-    fireEvent.click(moreButton);
-    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
-    const moreDialog = screen.getByRole('dialog', { name: 'More categories' });
-    expect(within(moreDialog).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Sports',
-      'Religious',
-      'Other',
-    ]);
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'More categories' })).not.toBeInTheDocument();
+    // Phase 18 hero simplification: no "Made for Ghana" badge, no category
+    // chips, no text glow. Heading, description, search, then auth actions.
+    expect(within(hero).queryByText('Made for Ghana')).not.toBeInTheDocument();
+    expect(within(hero).queryByText(/\+3 more/)).not.toBeInTheDocument();
+    expect(within(hero).queryByRole('dialog', { name: 'More categories' })).not.toBeInTheDocument();
+    expect(within(leftZone).queryAllByRole('link')).toHaveLength(0);
+    expect(headline.getAttribute('style')).toBeNull();
+    expect(paragraph.getAttribute('style')).toBeNull();
+    expect(hero.querySelector('[style*="text-shadow"]')).toBeNull();
+
+    // Auth actions sit directly below the search bar, on one row, same height.
+    expect(leftZone.children).toHaveLength(4);
+    expect(leftZone.children[0]).toBe(headlineGroup);
+    expect(leftZone.children[1]).toBe(searchGroup);
+    expect(leftZone.children[2]).toBe(ctaGroup);
+    expect(searchGroup.nextElementSibling).toBe(ctaGroup);
+    expect(ctaGroup.className).toContain('flex');
+    expect(ctaGroup.className).toContain('flex-wrap');
+    expect(ctaGroup.className).toContain('items-center');
+    const getStarted = within(ctaGroup).getByRole('button', { name: 'Get started' });
+    const logIn = within(ctaGroup).getByRole('button', { name: 'Log in' });
+    expect(getStarted.className).toContain('h-12');
+    expect(logIn.className).toContain('h-12');
+    expect(getStarted.className).toContain('bg-primary');
+    expect(logIn.className).toContain('bg-surface');
 
     // Active slide gets Ken Burns, full-opacity image with object-cover and
     // right-biased object-position.
@@ -251,18 +252,9 @@ describe('hero enhancement CSS tokens', () => {
     expect(css).not.toMatch(/\.eh-hero-foreground\s*\{[^}]*overflow:\s*hidden/);
   });
 
-  it('wraps hero chips from 640px up and snap-scrolls with a fade mask on phones', () => {
-    const base = css.match(/\.eh-hero-chips\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(base).toContain('gap: 8px 10px;');
-    expect(base).toContain('overflow-x: auto;');
-    expect(base).toContain('scroll-snap-type: x proximity;');
-    expect(base).toContain('scrollbar-width: none;');
-    expect(base).toContain('mask-image: linear-gradient(to right');
-    expect(css).toMatch(/\.eh-hero-chips::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
-    const wrapBlock = css.match(/@media \(min-width: 640px\)\s*\{\s*\.eh-hero-chips\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(wrapBlock).toContain('flex-wrap: wrap;');
-    expect(wrapBlock).toContain('overflow-x: visible;');
-    expect(wrapBlock).toContain('mask-image: none;');
+  it('no longer carries hero category chip or glow styles', () => {
+    expect(css).not.toContain('.eh-hero-chips');
+    expect(css).not.toMatch(/\.eh-hero-(?:foreground|chips)[^{]*\{[^}]*text-shadow/);
   });
 });
 

@@ -302,42 +302,6 @@ select {
   }
 }
 
-/* Landing hero category chips. From 640px up they wrap into at most two
-   rows with no clipping or scrolling. On phones they become a snap-scrolling
-   row with a hidden scrollbar and a right-edge fade hint. */
-.eh-hero-chips {
-  display: flex;
-  width: 100%;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px 10px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  padding-right: 28px;
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-}
-.eh-hero-chips::-webkit-scrollbar {
-  display: none;
-}
-.eh-hero-chips > * {
-  flex-shrink: 0;
-  scroll-snap-align: start;
-}
-@media (min-width: 640px) {
-  .eh-hero-chips {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    padding-right: 0;
-    scroll-snap-type: none;
-    mask-image: none;
-    -webkit-mask-image: none;
-  }
-}
-
 .motion-interactive {
   transition: transform var(--motion-fast) ease, box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
 }
