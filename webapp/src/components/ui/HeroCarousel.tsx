@@ -40,7 +40,7 @@ export interface HeroSlide {
 
 interface HeroCarouselProps {
   slides: HeroSlide[];
-  /** Auto-advance delay. Defaults to 6s (within the requested 5-7s window). */
+  /** Auto-advance delay. Defaults to 4.5s for a livelier, still smooth rotation. */
   intervalMs?: number;
   ariaLabel?: string;
   className?: string;
@@ -56,7 +56,7 @@ const SWIPE_THRESHOLD = 40;
 
 export function HeroCarousel({
   slides,
-  intervalMs = 6000,
+  intervalMs = 4500,
   ariaLabel = 'Event images',
   className = '',
   variant = 'panel',

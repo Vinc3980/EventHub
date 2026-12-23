@@ -59,6 +59,21 @@ describe('landing hero carousel', () => {
     }
   });
 
+  it('defaults to a 4.5s auto-advance while keeping the 700ms crossfade', () => {
+    vi.useFakeTimers();
+    render(<HeroCarousel slides={SLIDES} />);
+
+    expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
+    advance(4499);
+    expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
+    advance(1);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+
+    const activeSlide = screen.getByAltText('Newlyweds walking through confetti').closest('[aria-roledescription="slide"]');
+    expect(activeSlide?.className).toContain('duration-700');
+    expect(activeSlide?.className).toContain('ease-out');
+  });
+
   it('advances automatically after the interval', () => {
     vi.useFakeTimers();
     render(<HeroCarousel slides={SLIDES} intervalMs={6000} />);
