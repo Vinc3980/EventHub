@@ -12,8 +12,11 @@
  *
  * Behaviour in both modes:
  *  - crossfades between slides (700ms opacity) with a slow 8s Ken Burns zoom
- *    (transform only), advancing every 4.5 seconds;
- *  - pauses while hovered, focused, touched, or explicitly paused;
+ *    (transform only), advancing every 3 seconds;
+ *  - pauses while touched, keyboard-focused, or explicitly paused; the panel
+ *    variant also pauses while hovered. The background hero keeps advancing
+ *    even with the mouse resting over the photo, and pointer clicks or touch
+ *    never leave it stuck paused;
  *  - supports arrows, dots, keyboard arrows and touch swiping;
  *  - honours `prefers-reduced-motion` by disabling auto-advance and zoom;
  *  - eager-loads the first image and lazy-loads the rest.
@@ -40,7 +43,7 @@ export interface HeroSlide {
 
 interface HeroCarouselProps {
   slides: HeroSlide[];
-  /** Auto-advance delay. Defaults to 4.5s, paired with the 700ms crossfade. */
+  /** Auto-advance delay. Defaults to 3s, paired with the 700ms crossfade. */
   intervalMs?: number;
   ariaLabel?: string;
   className?: string;
@@ -56,7 +59,7 @@ const SWIPE_THRESHOLD = 40;
 
 export function HeroCarousel({
   slides,
-  intervalMs = 4500,
+  intervalMs = 3000,
   ariaLabel = 'Event images',
   className = '',
   variant = 'panel',
@@ -70,6 +73,8 @@ export function HeroCarousel({
   const [userPaused, setUserPaused] = useState(false);
   const reduced = usePrefersReducedMotion();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const pointerDownRef = useRef(false);
+  const pointerResetTimer = useRef<number | null>(null);
   const count = slides.length;
   const background = variant === 'background';
 
@@ -92,6 +97,52 @@ export function HeroCarousel({
     }, intervalMs);
     return () => window.clearTimeout(id);
   }, [reduced, userPaused, hovered, focused, touching, count, intervalMs, index]);
+
+  useEffect(
+    () => () => {
+      if (pointerResetTimer.current !== null) window.clearTimeout(pointerResetTimer.current);
+    },
+    [],
+  );
+
+  // Pointer-driven focus (clicking a control) must not count as an active
+  // pause, otherwise auto-advance stays frozen until the user clicks away.
+  const onPointerDownCapture = (event: React.PointerEvent<HTMLDivElement>) => {
+    pointerDownRef.current = true;
+    setFocused(false);
+    if (event.pointerType === 'touch') setHovered(false);
+    if (pointerResetTimer.current !== null) window.clearTimeout(pointerResetTimer.current);
+    pointerResetTimer.current = window.setTimeout(() => {
+      pointerDownRef.current = false;
+      pointerResetTimer.current = null;
+    }, 0);
+  };
+
+  const onPointerUpCapture = () => {
+    pointerDownRef.current = false;
+  };
+
+  const onPointerEnter = (event: React.PointerEvent<HTMLDivElement>) => {
+    // Touch and pen taps emit synthetic hover; only real mouse hover pauses,
+    // and the full-bleed hero backdrop intentionally ignores hover so a
+    // resting cursor can't freeze auto-advance.
+    if (!background && event.pointerType === 'mouse') setHovered(true);
+  };
+
+  const onPointerLeave = () => setHovered(false);
+
+  const onFocusCapture = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (pointerDownRef.current) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    try {
+      // Only keyboard-style focus pauses; focus from clicks or touch
+      // compatibility mouse events must never freeze auto-advance.
+      if (target.matches(':focus-visible')) setFocused(true);
+    } catch {
+      // Older engines without :focus-visible skip focus pause entirely.
+    }
+  };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowRight') {
@@ -168,9 +219,12 @@ export function HeroCarousel({
       aria-label={ariaLabel}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocusCapture={() => setFocused(true)}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onPointerDownCapture={onPointerDownCapture}
+      onPointerUpCapture={onPointerUpCapture}
+      onPointerCancelCapture={onPointerUpCapture}
+      onFocusCapture={onFocusCapture}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
       }}

@@ -40,6 +40,18 @@ function advance(ms: number) {
   });
 }
 
+/** React derives onPointerEnter/Leave from pointerover/pointerout. */
+function firePointer(
+  node: Element,
+  type: 'pointerover' | 'pointerout',
+  pointerType: string,
+  relatedTarget: EventTarget | null = null,
+) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, relatedTarget });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  fireEvent(node, event);
+}
+
 beforeEach(async () => {
   vi.useRealTimers();
   await resetDatabase();
@@ -72,27 +84,130 @@ describe('landing hero carousel', () => {
     expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
   });
 
-  it('uses a faster 4.5s default auto-advance interval', () => {
+  it('uses a 3s default auto-advance interval', () => {
     vi.useFakeTimers();
     render(<HeroCarousel slides={SLIDES} />);
 
     expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
 
-    advance(4499);
+    advance(2999);
     expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
 
     advance(1);
     expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
   });
 
-  it('pauses auto-advance while the visitor hovers the carousel', () => {
+  it('pauses auto-advance while the visitor hovers the carousel with a mouse and resumes on leave', () => {
     vi.useFakeTimers();
-    render(<HeroCarousel slides={SLIDES} intervalMs={6000} />);
+    render(<HeroCarousel slides={SLIDES} intervalMs={3000} />);
 
-    fireEvent.mouseEnter(carousel());
-    advance(18_000);
-
+    firePointer(carousel(), 'pointerover', 'mouse');
+    advance(9000);
     expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
+
+    firePointer(carousel(), 'pointerout', 'mouse');
+    advance(2999);
+    expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
+
+    advance(1);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+  });
+
+  it('ignores touch-emulated hover so mobile auto-advance never sticks', () => {
+    vi.useFakeTimers();
+    render(<HeroCarousel slides={SLIDES} intervalMs={3000} />);
+
+    firePointer(carousel(), 'pointerover', 'touch');
+    advance(3000);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+
+    advance(3000);
+    expect(screen.getByAltText('Attendees seated in a conference hall')).toBeInTheDocument();
+  });
+
+  it('keeps the background hero advancing while the mouse rests over it', () => {
+    vi.useFakeTimers();
+    render(<HeroCarousel slides={SLIDES} variant="background" intervalMs={3000} />);
+
+    firePointer(carousel(), 'pointerover', 'mouse');
+    advance(3000);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+
+    advance(3000);
+    expect(screen.getByAltText('Attendees seated in a conference hall')).toBeInTheDocument();
+  });
+
+  it('keeps auto-advancing after clicking a manual control with a pointer', () => {
+    vi.useFakeTimers();
+    render(<HeroCarousel slides={SLIDES} intervalMs={3000} />);
+
+    const next = screen.getByRole('button', { name: 'Next event image' });
+    fireEvent.pointerDown(next, { pointerType: 'mouse' });
+    act(() => next.focus());
+    fireEvent.pointerUp(next, { pointerType: 'mouse' });
+    fireEvent.click(next);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+
+    advance(3000);
+    expect(screen.getByAltText('Attendees seated in a conference hall')).toBeInTheDocument();
+  });
+
+  it('keeps auto-advancing after a touch tap and emulated hover', () => {
+    vi.useFakeTimers();
+    render(<HeroCarousel slides={SLIDES} intervalMs={3000} />);
+
+    fireEvent.touchStart(carousel(), { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchEnd(carousel(), { changedTouches: [{ clientX: 100, clientY: 102 }] });
+    firePointer(carousel(), 'pointerover', 'touch');
+
+    advance(3000);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+  });
+
+  it('still pauses for keyboard focus and resumes when focus leaves', () => {
+    vi.useFakeTimers();
+    const originalMatches = Element.prototype.matches;
+    const matches = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      if (selector === ':focus-visible') return document.activeElement === this;
+      return originalMatches.call(this, selector);
+    });
+    render(<HeroCarousel slides={SLIDES} intervalMs={3000} />);
+
+    const next = screen.getByRole('button', { name: 'Next event image' });
+    act(() => next.focus());
+    advance(9000);
+    expect(screen.getByAltText('A crowd watching a live rap performance')).toBeInTheDocument();
+
+    act(() => next.blur());
+    advance(3000);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+    matches.mockRestore();
+  });
+
+  it('does not pause when focus comes from a touch-compatibility mouse sequence', () => {
+    vi.useFakeTimers();
+    const originalMatches = Element.prototype.matches;
+    const matches = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
+      // Touch and mouse focus never matches :focus-visible in real browsers.
+      if (selector === ':focus-visible') return false;
+      return originalMatches.call(this, selector);
+    });
+    render(<HeroCarousel slides={SLIDES} intervalMs={3000} />);
+
+    // Mobile browsers focus a tapped button via compatibility mousedown after
+    // pointerup/touchend, without matching :focus-visible.
+    const next = screen.getByRole('button', { name: 'Next event image' });
+    fireEvent.touchStart(next, { touches: [{ clientX: 100, clientY: 100 }] });
+    fireEvent.touchEnd(next, { changedTouches: [{ clientX: 100, clientY: 102 }] });
+    fireEvent.mouseDown(next);
+    act(() => next.focus());
+    fireEvent.mouseUp(next);
+    fireEvent.click(next);
+    expect(screen.getByAltText('Newlyweds walking through confetti')).toBeInTheDocument();
+
+    advance(3000);
+    expect(screen.getByAltText('Attendees seated in a conference hall')).toBeInTheDocument();
+    matches.mockRestore();
   });
 
   it('supports previous and next arrows with looping', () => {
