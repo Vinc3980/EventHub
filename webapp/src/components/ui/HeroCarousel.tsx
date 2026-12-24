@@ -12,7 +12,7 @@
  *
  * Behaviour in both modes:
  *  - crossfades between slides (700ms opacity) with a slow 8s Ken Burns zoom
- *    (transform only), advancing every few seconds;
+ *    (transform only), advancing every 4.5 seconds;
  *  - pauses while hovered, focused, touched, or explicitly paused;
  *  - supports arrows, dots, keyboard arrows and touch swiping;
  *  - honours `prefers-reduced-motion` by disabling auto-advance and zoom;
@@ -40,7 +40,7 @@ export interface HeroSlide {
 
 interface HeroCarouselProps {
   slides: HeroSlide[];
-  /** Auto-advance delay. Defaults to 4.5s for a livelier, still smooth rotation. */
+  /** Auto-advance delay. Defaults to 4.5s, paired with the 700ms crossfade. */
   intervalMs?: number;
   ariaLabel?: string;
   className?: string;
